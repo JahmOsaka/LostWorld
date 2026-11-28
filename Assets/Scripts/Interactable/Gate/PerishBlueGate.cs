@@ -27,6 +27,10 @@ public class PerishBlueGate : BaseGate
     [Tooltip("Optional burst VFX spawned on the player when absorption completes.")]
     [SerializeField] private GameObject absorbImpactVfxPrefab;
 
+    [Header("Mushroom Wall Animation")]
+    [SerializeField] private Animator wallAnimator;
+    [SerializeField] private string wallDownStateName;
+
     private void Reset()
     {
         lockedReactionText = "It's sealed by a strange energy... I can't break through it yet.";
@@ -70,6 +74,15 @@ public class PerishBlueGate : BaseGate
     {
         isAnimating = true;
         CacheVisualIfNeeded();
+
+        if (wallAnimator != null)
+        {
+            wallAnimator.Play(wallDownStateName);
+        }
+        else if (gateVisual != null)
+        {
+            gateVisual.SetActive(false);
+        }
 
         TriggerCameraShake(absorbWindupDuration, unlockShakeMagnitude * 0.6f);
         float windupElapsed = 0f;

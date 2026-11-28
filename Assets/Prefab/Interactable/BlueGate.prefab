@@ -145,6 +145,8 @@ MonoBehaviour:
   absorbStretchAmount: 0.45
   absorbSpinDegrees: 180
   absorbImpactVfxPrefab: {fileID: 0}
+  wallAnimator: {fileID: 7116289154023157428}
+  wallDownStateName: WallDown
 --- !u!114 &6434679169720782862
 MonoBehaviour:
   m_ObjectHideFlags: 0

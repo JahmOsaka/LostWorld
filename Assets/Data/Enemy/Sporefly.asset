@@ -38,6 +38,6 @@ MonoBehaviour:
   chargeRecover: 0.4
   chargeCooldown: 1.5
   headPrefab: {fileID: 6920680603885643416, guid: 822c18511557a5c41b0fdd9039ccfd10, type: 3}
-  burstDamage: 30
+  burstDamage: 3
   burstRadius: 3
   burstFuse: 1
