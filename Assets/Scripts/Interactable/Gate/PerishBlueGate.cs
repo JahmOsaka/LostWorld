@@ -29,11 +29,36 @@ public class PerishBlueGate : BaseGate
 
     [Header("Mushroom Wall Animation")]
     [SerializeField] private Animator wallAnimator;
-    [SerializeField] private string wallDownStateName;
+    [SerializeField] private string wallStayStateName = "Stay";
+    [SerializeField] private string wallDownStateName = "WallDown";
+
 
     private void Reset()
     {
         lockedReactionText = "It's sealed by a strange energy... I can't break through it yet.";
+    }
+    public override void ResetToLocked()
+    {
+        base.ResetToLocked();
+
+        if (wallAnimator != null)
+        {
+            wallAnimator.gameObject.SetActive(true);
+            wallAnimator.Rebind();
+            wallAnimator.Play(wallStayStateName, 0, 0f);
+            wallAnimator.Update(0f);
+        }
+    }
+
+    public override void UnlockImmediate()
+    {
+        base.UnlockImmediate();
+
+        if (wallAnimator != null)
+        {
+            wallAnimator.Play(wallDownStateName, 0, 1f);
+            wallAnimator.Update(0f);
+        }
     }
 
     protected override bool CanUnlock()
