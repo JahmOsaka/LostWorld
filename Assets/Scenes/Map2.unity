@@ -15206,6 +15206,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: MPUpgrade 1 (2)
       objectReference: {fileID: 0}
+    - target: {fileID: 3566349016248877984, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
+      propertyPath: bonusMaxEnergyOverride
+      value: 10
+      objectReference: {fileID: 0}
     - target: {fileID: 4495192978032871236, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
       propertyPath: m_SortingOrder
       value: 4
@@ -23045,6 +23049,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: MPUpgrade 1 (1)
       objectReference: {fileID: 0}
+    - target: {fileID: 3566349016248877984, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
+      propertyPath: bonusMaxEnergyOverride
+      value: 10
+      objectReference: {fileID: 0}
     - target: {fileID: 5074409389622288575, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
       propertyPath: m_SortingLayer
       value: 14
@@ -30691,6 +30699,10 @@ PrefabInstance:
     - target: {fileID: 3506441632768613396, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
       propertyPath: m_Name
       value: MPUpgrade 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3566349016248877984, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
+      propertyPath: bonusMaxEnergyOverride
+      value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 5074409389622288575, guid: 6b9d86532a88e9c49936729300a61d3e, type: 3}
       propertyPath: m_SortingLayer
@@ -94802,7 +94814,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 864424352851711993, guid: 91157f86203f2064b911a7c230eab4b7, type: 3}
       propertyPath: bonusMaxHP
-      value: 5
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 2269113251378056573, guid: 91157f86203f2064b911a7c230eab4b7, type: 3}
       propertyPath: m_Sprite
@@ -96042,7 +96054,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 864424352851711993, guid: 91157f86203f2064b911a7c230eab4b7, type: 3}
       propertyPath: bonusMaxHP
-      value: 5
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 2269113251378056573, guid: 91157f86203f2064b911a7c230eab4b7, type: 3}
       propertyPath: m_Sprite
