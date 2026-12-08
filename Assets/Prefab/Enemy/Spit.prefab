@@ -511,11 +511,13 @@ GameObject:
   - component: {fileID: 3342071494306465765}
   - component: {fileID: 6100445818434788676}
   - component: {fileID: 716663033494170789}
+  - component: {fileID: 2732799238884645319}
   - component: {fileID: 3391847674591662950}
   - component: {fileID: 460978913147885713}
   - component: {fileID: 5365543219781800933}
   - component: {fileID: 1390654192892996762}
   - component: {fileID: 6633865555644693649}
+  - component: {fileID: 6982768506658248476}
   m_Layer: 7
   m_Name: Enemy
   m_TagString: Untagged
@@ -646,6 +648,18 @@ MonoBehaviour:
   - {fileID: 1212269087558271580}
   - {fileID: 5299372370324674456}
   throwPoint: {fileID: 435597593014003342}
+--- !u!114 &2732799238884645319
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8406653713664756089}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6d41dbaac52a034ea2396e3f51f9fb9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyDropController
 --- !u!114 &3391847674591662950
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -764,6 +778,7 @@ MonoBehaviour:
   absorbRange: 3.5
   highlightEffect: {fileID: 5548463423449487459}
   absorbablePulseColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  bandWidthMultiplier: 1.05
   bindDuration: 1
   whipWidth: 0.07
   bandCount: 2
@@ -772,4 +787,25 @@ MonoBehaviour:
   struggleTiltAngle: 14
   struggleShiftX: 0.05
   absorbSuccessVFX: {fileID: 0}
+  enemyBodyCollider: {fileID: 0}
   enemyHealth: {fileID: 3391847674591662950}
+--- !u!114 &6982768506658248476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8406653713664756089}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb786a0b67a73b54a80c8b6225b73cae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CurrencyDrop
+  triggerMode: 2
+  minAmount: 5
+  maxAmount: 10
+  dropChance: 1
+  currencyPrefab: {fileID: 0}
+  grantDirectlyIfNoPrefab: 1
+  spawnOffset: {x: 0, y: 0.3}
+  popVelocity: {x: 2, y: 4}

@@ -42,14 +42,27 @@ public class SpriteHighlight : MonoBehaviour
             baseOutlineColor = outlineMaterial.GetColor(colorPropID);
         }
     }
+    private void OnDisable()
+    {
+        if (blendCoroutine != null)
+        {
+            StopCoroutine(blendCoroutine);
+            blendCoroutine = null;
+        }
 
+        if (targetSprite != null)
+        {
+            targetSprite.SetPropertyBlock(null);
+            if (defaultMaterial != null) targetSprite.sharedMaterial = defaultMaterial;
+        }
+    }
     public void TurnOnHighlight()
     {
         if (targetSprite == null || outlineMaterial == null) return;
 
         if (!gameObject.activeInHierarchy)
         {
-            targetSprite.material = outlineMaterial;
+            targetSprite.sharedMaterial = outlineMaterial;
             return;
         }
 
@@ -63,7 +76,7 @@ public class SpriteHighlight : MonoBehaviour
 
         if (!gameObject.activeInHierarchy)
         {
-            targetSprite.material = defaultMaterial;
+            targetSprite.sharedMaterial = defaultMaterial;
             return;
         }
 
@@ -77,7 +90,7 @@ public class SpriteHighlight : MonoBehaviour
 
         if (turningOn)
         {
-            targetSprite.material = outlineMaterial;
+            targetSprite.sharedMaterial = outlineMaterial;
         }
 
         if (hasColorProp)
@@ -110,7 +123,7 @@ public class SpriteHighlight : MonoBehaviour
         if (!turningOn)
         {
             targetSprite.SetPropertyBlock(null);
-            targetSprite.material = defaultMaterial;
+            targetSprite.sharedMaterial = defaultMaterial;
         }
     }
 

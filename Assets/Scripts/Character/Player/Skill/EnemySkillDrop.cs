@@ -1,13 +1,10 @@
 ﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
-public class EnemySkillDrop : MonoBehaviour
+public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
 {
-    private static readonly List<EnemySkillDrop> activeCandidates = new List<EnemySkillDrop>();
-    private static EnemySkillDrop closestCandidate;
-
     private static readonly Color DefaultWhipColor = new Color32(0x43, 0x25, 0x23, 0xFF);
+    private static Material sharedWhipMaterial;
 
     [Header("Skill Drop Settings (GDD: Perish Absorb)")]
     [Tooltip("The skill or ability unlocked upon successfully absorbing this enemy.")]
@@ -55,22 +52,27 @@ public class EnemySkillDrop : MonoBehaviour
     public Collider2D enemyBodyCollider;
     [Tooltip("Reference to the enemy's CoreHealth component.")]
     public CoreHealth enemyHealth;
+
     private Enemy enemyScript;
+    private EnemyDropController dropController;
     private Transform enemyVisual;
     private SpriteRenderer enemySpriteRenderer;
     private Color originalSpriteColor = Color.white;
     private Transform playerTransform;
     private Player playerComp;
     private PlayerSkillController playerSkill;
-    private PlayerInputHandler playerInput;
 
+    private Coroutine absorbCoroutine;
     private bool isAbsorbing = false;
     private bool isHighlighted = false;
+
+    public DropTrigger TriggerMode => DropTrigger.OnAbsorb;
 
     private void Awake()
     {
         if (enemyHealth == null) enemyHealth = GetComponent<CoreHealth>();
         enemyScript = GetComponent<Enemy>();
+        dropController = GetComponent<EnemyDropController>();
         enemySpriteRenderer = GetComponentInChildren<SpriteRenderer>();
         if (enemySpriteRenderer != null) originalSpriteColor = enemySpriteRenderer.color;
 
@@ -85,10 +87,13 @@ public class EnemySkillDrop : MonoBehaviour
         {
             enemyVisual = (enemySpriteRenderer != null) ? enemySpriteRenderer.transform : transform;
         }
+
         if (enemyBodyCollider == null)
         {
             enemyBodyCollider = FindBodyCollider();
         }
+
+        RespawnManager.RegisterRespawnable(this);
     }
 
     private void Start()
@@ -102,6 +107,51 @@ public class EnemySkillDrop : MonoBehaviour
         InteractPromptUI.Instance?.Unregister(this);
     }
 
+    private void OnDestroy()
+    {
+        RespawnManager.UnregisterRespawnable(this);
+    }
+
+    public void OnRespawn()
+    {
+        if (absorbCoroutine != null)
+        {
+            StopCoroutine(absorbCoroutine);
+            absorbCoroutine = null;
+        }
+
+        isAbsorbing = false;
+        isHighlighted = false;
+        SetTargetHighlight(false);
+        InteractPromptUI.Instance?.Unregister(this);
+
+        if (enemySpriteRenderer != null)
+        {
+            enemySpriteRenderer.color = originalSpriteColor;
+        }
+
+        this.enabled = true;
+    }
+
+    public void ExecuteDrop(Vector3 dropPosition, GameObject collector)
+    {
+        PlayerSkillController skillCtrl = playerSkill;
+        if (skillCtrl == null && collector != null)
+        {
+            skillCtrl = collector.GetComponentInParent<PlayerSkillController>() ?? collector.GetComponentInChildren<PlayerSkillController>();
+        }
+
+        if (skillCtrl != null && skillToDrop != null)
+        {
+            skillCtrl.UnlockSkill(skillToDrop);
+        }
+
+        if (absorbSuccessVFX != null)
+        {
+            Instantiate(absorbSuccessVFX, dropPosition, Quaternion.identity);
+        }
+    }
+
     private void FindPlayerReferences()
     {
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
@@ -110,7 +160,6 @@ public class EnemySkillDrop : MonoBehaviour
             playerTransform = playerObj.transform;
             playerComp = playerObj.GetComponentInParent<Player>() ?? playerObj.GetComponent<Player>();
             playerSkill = playerObj.GetComponentInParent<PlayerSkillController>() ?? playerObj.GetComponentInChildren<PlayerSkillController>();
-            playerInput = playerObj.GetComponentInParent<PlayerInputHandler>() ?? playerObj.GetComponentInChildren<PlayerInputHandler>();
         }
     }
 
@@ -180,12 +229,21 @@ public class EnemySkillDrop : MonoBehaviour
         return DefaultWhipColor;
     }
 
+    private static Material GetSharedWhipMaterial()
+    {
+        if (sharedWhipMaterial == null)
+        {
+            sharedWhipMaterial = new Material(Shader.Find("Sprites/Default"));
+        }
+        return sharedWhipMaterial;
+    }
+
     private void StartAbsorbFromPrompt()
     {
         if (isAbsorbing) return;
         SetTargetHighlight(false);
         InteractPromptUI.Instance?.Unregister(this);
-        StartCoroutine(AbsorbBindRoutine());
+        absorbCoroutine = StartCoroutine(AbsorbBindRoutine());
     }
 
     private IEnumerator AbsorbBindRoutine()
@@ -225,7 +283,7 @@ public class EnemySkillDrop : MonoBehaviour
 
         GameObject whipLineObj = new GameObject("WhipBindLine_VFX");
         LineRenderer lr = whipLineObj.AddComponent<LineRenderer>();
-        lr.material = new Material(Shader.Find("Sprites/Default"));
+        lr.sharedMaterial = GetSharedWhipMaterial();
         lr.startColor = activeWhipColor;
         lr.endColor = activeWhipColor;
         lr.startWidth = whipWidth;
@@ -358,19 +416,21 @@ public class EnemySkillDrop : MonoBehaviour
                 GameFeelManager.Instance.TriggerShake(0.15f, 0.12f, Camera.main.transform);
         }
 
-        ExecuteAbsorb();
+        absorbCoroutine = null;
+        FinishAbsorb();
     }
 
-    private void ExecuteAbsorb()
+    private void FinishAbsorb()
     {
-        if (playerSkill != null && skillToDrop != null)
-        {
-            playerSkill.UnlockSkill(skillToDrop);
-        }
+        GameObject collector = playerComp != null ? playerComp.gameObject : null;
 
-        if (absorbSuccessVFX != null)
+        if (dropController != null)
         {
-            Instantiate(absorbSuccessVFX, transform.position, Quaternion.identity);
+            dropController.NotifyAbsorbed(collector);
+        }
+        else
+        {
+            ExecuteDrop(transform.position, collector);
         }
 
         if (enemyHealth != null)

@@ -52,7 +52,6 @@ public class SaveManager : MonoBehaviour
 
     public void SaveGame(int slotIndex, GameObject player)
     {
-        Debug.Log($"--- Starting SaveGame for Slot {slotIndex} ---");
         SaveGameData data = new SaveGameData();
 
         Scene activeScene = SceneManager.GetActiveScene();
@@ -73,6 +72,7 @@ public class SaveManager : MonoBehaviour
                 data.hasSavedStats = true;
                 if (health != null)
                 {
+                    data.maxHealth = health.maxHealth;
                     data.currentHealth = health.currentHealth;
                 }
                 if (stats != null)
@@ -96,10 +96,7 @@ public class SaveManager : MonoBehaviour
                 foreach (SkillData skill in skillController.unlockedCombatSkills)
                 {
                     string id = GetSkillId(skill);
-                    if (!string.IsNullOrEmpty(id))
-                    {
-                        data.unlockedSkillIds.Add(id);
-                    }
+                    if (!string.IsNullOrEmpty(id)) data.unlockedSkillIds.Add(id);
                 }
 
                 data.equippedSkillIds = new List<string>();
@@ -110,24 +107,46 @@ public class SaveManager : MonoBehaviour
             }
         }
 
-        data.unlockedGates = new List<string>();
-        BaseGate[] allGates = FindObjectsByType<BaseGate>(FindObjectsInactive.Include);
-        foreach (BaseGate gate in allGates)
+        foreach (BaseGate gate in FindObjectsByType<BaseGate>(FindObjectsInactive.Include))
         {
             if (gate.isUnlocked && !string.IsNullOrEmpty(gate.gateID))
-            {
                 data.unlockedGates.Add(gate.gateID);
-            }
         }
 
-        data.activatedFairyRings = new List<string>();
-        FairyRingActivation[] allRings = FindObjectsByType<FairyRingActivation>(FindObjectsInactive.Include);
-        foreach (FairyRingActivation ring in allRings)
+        foreach (FairyRingActivation ring in FindObjectsByType<FairyRingActivation>(FindObjectsInactive.Include))
         {
             if (ring.isActivated && !string.IsNullOrEmpty(ring.checkpointId))
-            {
                 data.activatedFairyRings.Add(ring.checkpointId);
-            }
+        }
+
+        foreach (BreakableWall wall in FindObjectsByType<BreakableWall>(FindObjectsInactive.Include))
+        {
+            if (wall.isBroken && !string.IsNullOrEmpty(wall.wallID))
+                data.brokenWalls.Add(wall.wallID);
+        }
+
+        foreach (HiddenAreaCover area in FindObjectsByType<HiddenAreaCover>(FindObjectsInactive.Include))
+        {
+            if (area.IsRevealed && !string.IsNullOrEmpty(area.areaID))
+                data.revealedAreas.Add(area.areaID);
+        }
+
+        foreach (LeverInteractable lever in FindObjectsByType<LeverInteractable>(FindObjectsInactive.Include))
+        {
+            if (lever.IsActivated && !string.IsNullOrEmpty(lever.leverID))
+                data.activatedLevers.Add(lever.leverID);
+        }
+
+        foreach (LiftController lift in FindObjectsByType<LiftController>(FindObjectsInactive.Include))
+        {
+            if (lift.IsActivated && !string.IsNullOrEmpty(lift.liftID))
+                data.poweredLifts.Add(lift.liftID);
+        }
+
+        foreach (SaveableCollectable item in FindObjectsByType<SaveableCollectable>(FindObjectsInactive.Include))
+        {
+            if (item.IsCollected && !string.IsNullOrEmpty(item.collectableID))
+                data.collectedItems.Add(item.collectableID);
         }
 
         string json = JsonUtility.ToJson(data, true);
@@ -137,8 +156,6 @@ public class SaveManager : MonoBehaviour
 
     public void LoadGame(int slotIndex, GameObject player)
     {
-        Debug.Log("--- Starting LoadGame ---");
-
         SaveGameData data = GetSaveData(slotIndex);
         if (data == null)
         {
@@ -155,6 +172,9 @@ public class SaveManager : MonoBehaviour
                 player.transform.position = data.playerPosition;
                 Rigidbody2D rb = player.GetComponent<Rigidbody2D>();
                 if (rb != null) rb.linearVelocity = Vector2.zero;
+
+                Physics2D.SyncTransforms();
+                FindAnyObjectByType<CameraController>()?.SnapToPlayerImmediate();
             }
 
             CoreHealth health = player.GetComponentInChildren<CoreHealth>();
@@ -163,7 +183,7 @@ public class SaveManager : MonoBehaviour
             {
                 if (health != null)
                 {
-                    health.SetHealth(data.currentHealth);
+                    health.LoadSavedHealth(data.maxHealth, data.currentHealth);
                 }
                 if (stats != null)
                 {
@@ -214,34 +234,22 @@ public class SaveManager : MonoBehaviour
             }
         }
 
-        RespawnManager respawnManager = FindAnyObjectByType<RespawnManager>();
-        if (respawnManager != null)
+        FindAnyObjectByType<RespawnManager>()?.RespawnAllEnemies();
+
+        foreach (BaseGate gate in FindObjectsByType<BaseGate>(FindObjectsInactive.Include))
         {
-            respawnManager.RespawnAllEnemies();
+            bool unlocked = data.unlockedGates != null && !string.IsNullOrEmpty(gate.gateID) && data.unlockedGates.Contains(gate.gateID);
+            if (unlocked) gate.UnlockImmediate();
+            else gate.ResetToLocked();
         }
 
-        BaseGate[] allGates = FindObjectsByType<BaseGate>(FindObjectsInactive.Include);
-        foreach (BaseGate gate in allGates)
-        {
-            if (data.unlockedGates != null && !string.IsNullOrEmpty(gate.gateID) && data.unlockedGates.Contains(gate.gateID))
-            {
-                gate.UnlockImmediate();
-            }
-            else
-            {
-                gate.ResetToLocked();
-            }
-        }
-
-        FairyRingActivation[] allRings = FindObjectsByType<FairyRingActivation>(FindObjectsInactive.Include);
-        foreach (FairyRingActivation ring in allRings)
+        foreach (FairyRingActivation ring in FindObjectsByType<FairyRingActivation>(FindObjectsInactive.Include))
         {
             bool shouldActivate = data.activatedFairyRings != null
                 && !string.IsNullOrEmpty(ring.checkpointId)
                 && data.activatedFairyRings.Contains(ring.checkpointId);
 
             ring.isActivated = shouldActivate;
-
             FairyRingVisual visual = ring.GetComponent<FairyRingVisual>();
             if (visual != null && visual.activatedVFX != null)
             {
@@ -249,21 +257,49 @@ public class SaveManager : MonoBehaviour
             }
         }
 
-        Debug.Log($"--- LoadGame for Slot {slotIndex} completed successfully! ---");
+        foreach (BreakableWall wall in FindObjectsByType<BreakableWall>(FindObjectsInactive.Include))
+        {
+            bool broken = data.brokenWalls != null && !string.IsNullOrEmpty(wall.wallID) && data.brokenWalls.Contains(wall.wallID);
+            if (broken) wall.BreakImmediate();
+            else wall.ResetWall();
+        }
+
+        foreach (HiddenAreaCover area in FindObjectsByType<HiddenAreaCover>(FindObjectsInactive.Include))
+        {
+            bool revealed = data.revealedAreas != null && !string.IsNullOrEmpty(area.areaID) && data.revealedAreas.Contains(area.areaID);
+            if (revealed) area.SetRevealedImmediate();
+            else area.ResetToHidden();
+        }
+
+        foreach (LeverInteractable lever in FindObjectsByType<LeverInteractable>(FindObjectsInactive.Include))
+        {
+            if (string.IsNullOrEmpty(lever.leverID)) continue;
+            bool activated = data.activatedLevers != null && data.activatedLevers.Contains(lever.leverID);
+            lever.SetStateImmediate(activated);
+        }
+
+        foreach (LiftController lift in FindObjectsByType<LiftController>(FindObjectsInactive.Include))
+        {
+            if (string.IsNullOrEmpty(lift.liftID)) continue;
+            bool powered = data.poweredLifts != null && data.poweredLifts.Contains(lift.liftID);
+            lift.SetPoweredImmediate(powered);
+        }
+
+        foreach (SaveableCollectable item in FindObjectsByType<SaveableCollectable>(FindObjectsInactive.Include))
+        {
+            if (string.IsNullOrEmpty(item.collectableID)) continue;
+            bool collected = data.collectedItems != null && data.collectedItems.Contains(item.collectableID);
+            if (collected) item.SetCollectedImmediate();
+            else item.ResetCollectable();
+        }
+
+        Debug.Log($"LoadGame for Slot {slotIndex} completed successfully!");
     }
 
     public void DeleteSave(int slotIndex)
     {
         string path = GetSavePath(slotIndex);
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-            Debug.Log($"Deleted save file at slot {slotIndex}");
-        }
-        else
-        {
-            Debug.LogWarning($"No save file found at slot {slotIndex} to delete.");
-        }
+        if (File.Exists(path)) File.Delete(path);
     }
 
     private string GetSkillId(SkillData skill)
@@ -280,11 +316,7 @@ public class SaveManager : MonoBehaviour
         {
             SkillData skill = skillDatabase[i];
             if (skill == null) continue;
-
-            if (skill.name == id || skill.skillName == id)
-            {
-                return skill;
-            }
+            if (skill.name == id || skill.skillName == id) return skill;
         }
 
         Debug.LogWarning($"SaveManager: Skill ID '{id}' not found in skillDatabase.");

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(CircleCollider2D))]
-public class SkillPickup : MonoBehaviour
+public class SkillPickup : SaveableCollectable
 {
     [Header("Skill Settings")]
     [Tooltip("The skill (Key or Combat) to unlock when interacting with this corpse/remnant.")]
@@ -19,7 +19,6 @@ public class SkillPickup : MonoBehaviour
     private PlayerSkillController playerSkillController;
     private GameObject currentPlayer;
     private bool isPlayerInRange = false;
-    private bool hasCollected = false;
 
     private void Reset()
     {
@@ -50,7 +49,7 @@ public class SkillPickup : MonoBehaviour
 
     private void HandlePromptInteract()
     {
-        if (!isPlayerInRange || hasCollected) return;
+        if (!isPlayerInRange || IsCollected) return;
         CollectSkill();
     }
 
@@ -68,7 +67,7 @@ public class SkillPickup : MonoBehaviour
     {
         if (playerSkillController != null && skillToGive != null)
         {
-            hasCollected = true;
+            IsCollected = true;
             InteractPromptUI.Instance?.Unregister(this);
 
             playerSkillController.UnlockSkill(skillToGive);
@@ -78,13 +77,13 @@ public class SkillPickup : MonoBehaviour
                 Instantiate(absorbVFX, transform.position, Quaternion.identity);
             }
 
-            Destroy(gameObject);
+            MarkCollected();
         }
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (collision.CompareTag("Player") && !isPlayerInRange && !hasCollected)
+        if (collision.CompareTag("Player") && !isPlayerInRange && !IsCollected)
         {
             PlayerSkillController skillController = collision.GetComponentInParent<PlayerSkillController>();
             if (skillController != null)

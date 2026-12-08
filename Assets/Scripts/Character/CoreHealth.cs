@@ -116,6 +116,15 @@ public class CoreHealth : MonoBehaviour, IDamageable
     {
         isInvincible = true;
 
+        bool handledByPlayerFeedback = GetComponent<PlayerDamageFeedback>() != null;
+        if (handledByPlayerFeedback)
+        {
+            yield return new WaitForSeconds(duration);
+            isInvincible = false;
+            invincibilityCoroutine = null;
+            yield break;
+        }
+
         Transform visual = transform.Find("PlayerVisual") ?? transform.Find("Visual") ?? transform;
         SpriteRenderer[] renderers = visual.GetComponentsInChildren<SpriteRenderer>(true);
 
@@ -237,7 +246,15 @@ public class CoreHealth : MonoBehaviour, IDamageable
         currentHealth = Mathf.Clamp(amount, 0, maxHealth);
         OnHealthChanged?.Invoke();
     }
-
+    public void LoadSavedHealth(int savedMaxHealth, int savedCurrentHealth)
+    {
+        if (savedMaxHealth > 0)
+        {
+            maxHealth = savedMaxHealth;
+        }
+        currentHealth = Mathf.Clamp(savedCurrentHealth, 0, maxHealth);
+        OnHealthChanged?.Invoke();
+    }
     public bool TakeHazardDamage(int damage, float newIFrameDuration = 1.0f)
     {
         if (isDead || currentHealth <= 0) return true;

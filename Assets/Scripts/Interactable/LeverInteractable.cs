@@ -4,6 +4,9 @@ using UnityEngine.Events;
 
 public class LeverInteractable : MonoBehaviour, IInteractable
 {
+    [Header("Save System")]
+    public string leverID;
+
     [Header("Interact HUD Prompt")]
     [SerializeField] private string promptKey = "F";
     [SerializeField] private string pullLabel = "Pull Lever";
@@ -36,6 +39,31 @@ public class LeverInteractable : MonoBehaviour, IInteractable
 
     public bool IsActivated { get; private set; }
 
+    public void SetStateImmediate(bool active)
+    {
+        IsActivated = active;
+        if (handlePivot != null)
+        {
+            float targetAngle = IsActivated ? onAngleZ : offAngleZ;
+            handlePivot.localRotation = Quaternion.Euler(0f, 0f, targetAngle);
+        }
+
+        if (isOneTimeOnly && IsActivated)
+        {
+            HideInteractPrompt();
+        }
+    }
+
+    [ContextMenu("Generate Lever ID")]
+    private void GenerateLeverID()
+    {
+        string sceneName = gameObject.scene.name;
+        string shortGuid = System.Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
+        leverID = $"{sceneName}_Lever_{shortGuid}";
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+#endif
+    }
     private void Awake()
     {
         IsActivated = startActivated;

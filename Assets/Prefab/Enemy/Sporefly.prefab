@@ -87,15 +87,17 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3789626379258138393}
-  - component: {fileID: 4630820752677288174}
-  - component: {fileID: 8279469704505230806}
   - component: {fileID: 3958495196394694931}
+  - component: {fileID: 8279469704505230806}
   - component: {fileID: 4340444971442889680}
+  - component: {fileID: 4956417263080362739}
+  - component: {fileID: 4630820752677288174}
   - component: {fileID: 4389346768550874014}
   - component: {fileID: 8778558885481549245}
   - component: {fileID: 6521735880596954951}
   - component: {fileID: 5144339624840186363}
   - component: {fileID: 5963959516934132164}
+  - component: {fileID: 2167188992461705553}
   m_Layer: 7
   m_Name: Enemy
   m_TagString: Untagged
@@ -120,19 +122,33 @@ Transform:
   - {fileID: 7006757963946734194}
   m_Father: {fileID: 3735877720775491951}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &4630820752677288174
-MonoBehaviour:
+--- !u!50 &3958495196394694931
+Rigidbody2D:
+  serializedVersion: 5
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5360333380858663652}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3d1ad2d055e08f249aa5cf98f0770e31, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyContact
-  damageInterval: 1
+  m_BodyType: 0
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 1
+  m_Constraints: 4
 --- !u!61 &8279469704505230806
 BoxCollider2D:
   m_ObjectHideFlags: 0
@@ -179,33 +195,6 @@ BoxCollider2D:
   m_AutoTiling: 0
   m_Size: {x: 1, y: 1}
   m_EdgeRadius: 0
---- !u!50 &3958495196394694931
-Rigidbody2D:
-  serializedVersion: 5
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5360333380858663652}
-  m_BodyType: 0
-  m_Simulated: 1
-  m_UseFullKinematicContacts: 0
-  m_UseAutoMass: 0
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_GravityScale: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_Interpolate: 0
-  m_SleepingMode: 1
-  m_CollisionDetection: 1
-  m_Constraints: 4
 --- !u!114 &4340444971442889680
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -236,6 +225,31 @@ MonoBehaviour:
   spawnPosition: {x: 0, y: 0, z: 0}
   patrolPoints: []
   nextChargeTime: 0
+--- !u!114 &4956417263080362739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5360333380858663652}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6d41dbaac52a034ea2396e3f51f9fb9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyDropController
+--- !u!114 &4630820752677288174
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5360333380858663652}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d1ad2d055e08f249aa5cf98f0770e31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyContact
+  damageInterval: 1
 --- !u!114 &4389346768550874014
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -354,6 +368,7 @@ MonoBehaviour:
   absorbRange: 3.5
   highlightEffect: {fileID: 8224648297015934643}
   absorbablePulseColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  bandWidthMultiplier: 1.05
   bindDuration: 1
   whipWidth: 0.07
   bandCount: 2
@@ -362,7 +377,28 @@ MonoBehaviour:
   struggleTiltAngle: 14
   struggleShiftX: 0.05
   absorbSuccessVFX: {fileID: 0}
+  enemyBodyCollider: {fileID: 0}
   enemyHealth: {fileID: 4389346768550874014}
+--- !u!114 &2167188992461705553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5360333380858663652}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb786a0b67a73b54a80c8b6225b73cae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CurrencyDrop
+  triggerMode: 2
+  minAmount: 5
+  maxAmount: 10
+  dropChance: 1
+  currencyPrefab: {fileID: 0}
+  grantDirectlyIfNoPrefab: 1
+  spawnOffset: {x: 0, y: 0.3}
+  popVelocity: {x: 2, y: 4}
 --- !u!1 &6613497785866434606
 GameObject:
   m_ObjectHideFlags: 0

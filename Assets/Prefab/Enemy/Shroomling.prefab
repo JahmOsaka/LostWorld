@@ -604,11 +604,13 @@ GameObject:
   - component: {fileID: 1683756757378964045}
   - component: {fileID: 1115290622575985833}
   - component: {fileID: 8893509894371904499}
+  - component: {fileID: 6629614792166451551}
   - component: {fileID: 5883250956192072963}
   - component: {fileID: 7188016057251883704}
   - component: {fileID: 9073600542637512733}
   - component: {fileID: 3934207239615522114}
   - component: {fileID: 9213647849485242203}
+  - component: {fileID: 4973117591449989755}
   m_Layer: 7
   m_Name: Enemy
   m_TagString: Untagged
@@ -738,6 +740,18 @@ MonoBehaviour:
   patrolPoints:
   - {fileID: 5002869283504580029}
   - {fileID: 3653174891277814227}
+--- !u!114 &6629614792166451551
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8982670718893699685}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d6d41dbaac52a034ea2396e3f51f9fb9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyDropController
 --- !u!114 &5883250956192072963
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -856,6 +870,7 @@ MonoBehaviour:
   absorbRange: 3.5
   highlightEffect: {fileID: 5686046891849977182}
   absorbablePulseColor: {r: 1, g: 0.55, b: 0.55, a: 1}
+  bandWidthMultiplier: 1.05
   bindDuration: 1
   whipWidth: 0.07
   bandCount: 2
@@ -864,4 +879,25 @@ MonoBehaviour:
   struggleTiltAngle: 14
   struggleShiftX: 0.05
   absorbSuccessVFX: {fileID: 0}
+  enemyBodyCollider: {fileID: 0}
   enemyHealth: {fileID: 5883250956192072963}
+--- !u!114 &4973117591449989755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8982670718893699685}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb786a0b67a73b54a80c8b6225b73cae, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CurrencyDrop
+  triggerMode: 2
+  minAmount: 5
+  maxAmount: 10
+  dropChance: 1
+  currencyPrefab: {fileID: 0}
+  grantDirectlyIfNoPrefab: 1
+  spawnOffset: {x: 0, y: 0.3}
+  popVelocity: {x: 2, y: 4}

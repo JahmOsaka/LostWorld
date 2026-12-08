@@ -1,15 +1,13 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
-public class MaxEnergyCollectable : MonoBehaviour
+public class MaxEnergyCollectable : SaveableCollectable
 {
     [Header("Collectable Settings")]
     [Tooltip("Leave at -1 to use PlayerData.maxEnergyPerCollectable (default 20).")]
     [SerializeField] private float bonusMaxEnergyOverride = -1f;
     [SerializeField] private GameObject pickupVfxPrefab;
     [SerializeField] private float vfxLifetime = 1.2f;
-
-    private bool isCollected;
 
     private void Reset()
     {
@@ -19,13 +17,13 @@ public class MaxEnergyCollectable : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
-        if (isCollected || !other.CompareTag("Player")) return;
+        if (IsCollected || !other.CompareTag("Player")) return;
 
         PlayerStats stats = other.GetComponentInParent<PlayerStats>();
         if (stats == null) stats = other.transform.root.GetComponentInChildren<PlayerStats>();
         if (stats == null) return;
 
-        isCollected = true;
+        IsCollected = true;
         stats.CollectMaxEnergyUpgrade(bonusMaxEnergyOverride);
 
         if (pickupVfxPrefab != null)
@@ -34,6 +32,6 @@ public class MaxEnergyCollectable : MonoBehaviour
             Destroy(vfx, vfxLifetime);
         }
 
-        Destroy(gameObject);
+        MarkCollected();
     }
 }

@@ -50,7 +50,7 @@ public class HitFlash : MonoBehaviour
         if (flashMaterial != null)
         {
             materialBeforeFlash = spriteRenderer.sharedMaterial;
-            spriteRenderer.material = flashMaterial;
+            spriteRenderer.sharedMaterial = flashMaterial;
         }
         else
         {
@@ -69,7 +69,7 @@ public class HitFlash : MonoBehaviour
 
         if (flashMaterial != null && materialBeforeFlash != null)
         {
-            spriteRenderer.material = materialBeforeFlash;
+            spriteRenderer.sharedMaterial = materialBeforeFlash;
         }
         else
         {

@@ -5,7 +5,7 @@ using UnityEngine.Events;
 
 public class RespawnManager : MonoBehaviour
 {
-    private static List<RespawnableEnemy> allEnemies = new List<RespawnableEnemy>();
+    private static readonly List<IRespawnable> registeredRespawnables = new List<IRespawnable>();
 
     [Header("Penalty Settings")]
     [Tooltip("Prefab for the currency dropped at the player's death location.")]
@@ -44,14 +44,20 @@ public class RespawnManager : MonoBehaviour
         isRespawning = false;
     }
 
-    public static void RegisterEnemy(RespawnableEnemy enemy)
+    public static void RegisterRespawnable(IRespawnable target)
     {
-        if (!allEnemies.Contains(enemy)) allEnemies.Add(enemy);
+        if (target != null && !registeredRespawnables.Contains(target))
+        {
+            registeredRespawnables.Add(target);
+        }
     }
 
-    public static void UnregisterEnemy(RespawnableEnemy enemy)
+    public static void UnregisterRespawnable(IRespawnable target)
     {
-        if (allEnemies.Contains(enemy)) allEnemies.Remove(enemy);
+        if (target != null)
+        {
+            registeredRespawnables.Remove(target);
+        }
     }
 
     private void HandleRest(GameObject player)
@@ -68,7 +74,7 @@ public class RespawnManager : MonoBehaviour
     private IEnumerator RespawnSequenceRoutine(GameObject player)
     {
         isRespawning = true;
-        Debug.Log("GameManager: Player Died! Applying penalties...");
+        Debug.Log("RespawnManager: Player Died! Applying penalties...");
 
         Player playerComp = player.GetComponent<Player>();
         if (playerComp != null)
@@ -86,7 +92,8 @@ public class RespawnManager : MonoBehaviour
             if (droppedAmount > 0)
             {
                 currentDroppedCurrency = Instantiate(droppedCurrencyPrefab, player.transform.position, Quaternion.identity);
-                currentDroppedCurrency.GetComponent<DroppedCurrency>().storedCurrency = droppedAmount;
+                DroppedCurrency currency = currentDroppedCurrency.GetComponent<DroppedCurrency>();
+                if (currency != null) currency.storedCurrency = droppedAmount;
             }
         }
 
@@ -139,12 +146,23 @@ public class RespawnManager : MonoBehaviour
     public void RespawnAllEnemies()
     {
         RespawnableEnemy[] enemies = FindObjectsByType<RespawnableEnemy>(FindObjectsInactive.Include);
-
         foreach (RespawnableEnemy enemy in enemies)
         {
-            enemy.Respawn();
+            if (enemy != null) enemy.Respawn();
         }
 
-        Debug.Log("All normal enemies respawned.");
+        for (int i = registeredRespawnables.Count - 1; i >= 0; i--)
+        {
+            IRespawnable item = registeredRespawnables[i];
+            if (item == null || (item is UnityEngine.Object unityObj && unityObj == null))
+            {
+                registeredRespawnables.RemoveAt(i);
+                continue;
+            }
+
+            item.OnRespawn();
+        }
+
+        Debug.Log("RespawnManager: All enemies and respawnables reset.");
     }
 }

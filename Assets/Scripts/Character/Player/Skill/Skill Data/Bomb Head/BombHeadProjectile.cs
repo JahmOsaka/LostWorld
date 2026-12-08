@@ -37,6 +37,8 @@ public class BombHeadProjectile : MonoBehaviour, IDamageable
     private float elapsed;
     private bool hasExploded;
 
+    private static Material fallbackRingMaterial;
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -68,8 +70,6 @@ public class BombHeadProjectile : MonoBehaviour, IDamageable
 
         elapsed += Time.deltaTime;
         float progress = Mathf.Clamp01(elapsed / data.fuseDuration);
-
-        // Accelerate pulse speed as detonation approaches
         float frequency = Mathf.Lerp(6f, 30f, progress * progress);
         float wave = (Mathf.Sin(elapsed * frequency) + 1f) * 0.5f;
 
@@ -158,7 +158,11 @@ public class BombHeadProjectile : MonoBehaviour, IDamageable
 
     private void SetupTelegraphRings()
     {
-        Material mat = ringMaterial != null ? ringMaterial : new Material(Shader.Find("Sprites/Default"));
+        if (ringMaterial == null && fallbackRingMaterial == null)
+        {
+            fallbackRingMaterial = new Material(Shader.Find("Sprites/Default"));
+        }
+        Material mat = ringMaterial != null ? ringMaterial : fallbackRingMaterial;
         outerRing = CreateRing("OuterTelegraphRing", mat, ringWidth);
         innerRing = CreateRing("InnerTelegraphRing", mat, ringWidth * 0.85f);
     }
@@ -174,7 +178,7 @@ public class BombHeadProjectile : MonoBehaviour, IDamageable
         lr.positionCount = ringSegments;
         lr.startWidth = width;
         lr.endWidth = width;
-        lr.material = mat;
+        lr.sharedMaterial = mat;
         lr.sortingOrder = ringSortingOrder;
         return lr;
     }

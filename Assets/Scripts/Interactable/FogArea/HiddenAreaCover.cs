@@ -114,6 +114,17 @@ public class HiddenAreaCover : MonoBehaviour
         ApplyAlpha(currentAlpha);
     }
 
+    public bool IsRevealed => permanentlyRevealed;
+
+    public void ResetToHidden()
+    {
+        permanentlyRevealed = false;
+        playerInside = false;
+        playerTouchedThisStep = false;
+        currentAlpha = hiddenAlpha;
+        ApplyAlpha(currentAlpha);
+    }
+
     private void OnDrawGizmos()
     {
         Collider2D col = GetComponent<Collider2D>();

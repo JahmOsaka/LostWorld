@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public class ItemPickup : MonoBehaviour
+public class ItemPickup : SaveableCollectable
 {
     public static event Action OnItemCollected;
 
@@ -13,6 +13,7 @@ public class ItemPickup : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D other)
     {
+        if (IsCollected) return;
         if (other.CompareTag("Player"))
         {
             OnItemCollected?.Invoke();
@@ -20,7 +21,7 @@ public class ItemPickup : MonoBehaviour
             Sprite iconToShow = itemIcon != null ? itemIcon : GetComponentInChildren<SpriteRenderer>()?.sprite;
             PickupNotificationUI.Instance?.ShowItemObtained(itemName, iconToShow, amount);
 
-            Destroy(gameObject);
+            MarkCollected();
         }
     }
 }

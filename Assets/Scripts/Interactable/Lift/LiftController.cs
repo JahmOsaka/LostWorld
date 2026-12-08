@@ -5,6 +5,9 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D))]
 public class LiftController : MonoBehaviour, IActivatable
 {
+    [Header("Save System")]
+    public string liftID;
+
     [Header("Waypoints")]
     [Tooltip("Bottom or starting floor waypoint.")]
     [SerializeField] private Transform pointA;
@@ -78,6 +81,36 @@ public class LiftController : MonoBehaviour, IActivatable
 
     private Vector3 visualBaseLocalPos;
     private Coroutine moveCoroutine;
+
+    public void SetPoweredImmediate(bool powered)
+    {
+        if (moveCoroutine != null)
+        {
+            StopCoroutine(moveCoroutine);
+            moveCoroutine = null;
+        }
+
+        IsActivated = powered;
+        SetGearsSpinning(false);
+
+        if (pointA != null)
+        {
+            rb.position = pointA.position;
+            transform.position = pointA.position;
+        }
+        CurrentState = LiftState.AtA;
+    }
+
+    [ContextMenu("Generate Lift ID")]
+    private void GenerateLiftID()
+    {
+        string sceneName = gameObject.scene.name;
+        string shortGuid = System.Guid.NewGuid().ToString("N").Substring(0, 6).ToUpper();
+        liftID = $"{sceneName}_Lift_{shortGuid}";
+#if UNITY_EDITOR
+        UnityEditor.EditorUtility.SetDirty(this);
+#endif
+    }
 
     private void Awake()
     {

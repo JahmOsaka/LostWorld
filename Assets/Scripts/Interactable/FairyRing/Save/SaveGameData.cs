@@ -14,6 +14,7 @@ public class SaveGameData
     public Vector3 playerPosition;
 
     public bool hasSavedStats;
+    public int maxHealth;
     public int currentHealth;
     public float bonusMaxEnergy;
     public float currentEnergy;
@@ -30,4 +31,9 @@ public class SaveGameData
 
     public List<string> unlockedGates = new List<string>();
     public List<string> activatedFairyRings = new List<string>();
+    public List<string> brokenWalls = new List<string>();
+    public List<string> revealedAreas = new List<string>();
+    public List<string> activatedLevers = new List<string>();
+    public List<string> poweredLifts = new List<string>();
+    public List<string> collectedItems = new List<string>();
 }

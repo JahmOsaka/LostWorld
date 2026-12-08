@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(CircleCollider2D))]
-public class MaxHealthUpgrade : MonoBehaviour
+public class MaxHealthUpgrade : SaveableCollectable
 {
     [Header("Upgrade Settings")]
     [Tooltip("The amount of maximum HP to increase when this item is collected.")]
@@ -19,7 +19,6 @@ public class MaxHealthUpgrade : MonoBehaviour
     [Tooltip("The visual effect prefab to spawn when the item is collected.")]
     public GameObject collectVFX;
 
-    private bool isCollected;
 
     private void Reset()
     {
@@ -33,7 +32,7 @@ public class MaxHealthUpgrade : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (isCollected || !collision.CompareTag("Player")) return;
+        if (IsCollected || !collision.CompareTag("Player")) return;
 
         CoreHealth health = collision.GetComponent<CoreHealth>();
         if (health == null) health = collision.GetComponentInParent<CoreHealth>();
@@ -41,7 +40,7 @@ public class MaxHealthUpgrade : MonoBehaviour
 
         if (health != null)
         {
-            isCollected = true;
+            IsCollected = true;
             health.UpgradeMaxHealth(bonusMaxHP);
 
             string hexColor = ColorUtility.ToHtmlStringRGB(accentColor);
@@ -57,7 +56,7 @@ public class MaxHealthUpgrade : MonoBehaviour
                 Instantiate(collectVFX, transform.position, Quaternion.identity);
             }
 
-            Destroy(gameObject);
+            MarkCollected();
         }
     }
 }

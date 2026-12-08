@@ -26,10 +26,14 @@ public class BombExplosionVFX : MonoBehaviour
     [SerializeField] private float flashDuration = 0.08f;
 
     private LineRenderer shockwaveRing;
-
+    private static Material fallbackShockwaveMaterial;
     public void Initialize(float explosionRadius)
     {
-        Material mat = shockwaveMaterial != null ? shockwaveMaterial : new Material(Shader.Find("Sprites/Default"));
+        if (shockwaveMaterial == null && fallbackShockwaveMaterial == null)
+        {
+            fallbackShockwaveMaterial = new Material(Shader.Find("Sprites/Default"));
+        }
+        Material mat = shockwaveMaterial != null ? shockwaveMaterial : fallbackShockwaveMaterial;
 
         GameObject ringObj = new GameObject("ShockwaveRing");
         ringObj.transform.SetParent(transform, false);
@@ -38,7 +42,7 @@ public class BombExplosionVFX : MonoBehaviour
         shockwaveRing.useWorldSpace = true;
         shockwaveRing.loop = true;
         shockwaveRing.positionCount = segments;
-        shockwaveRing.material = mat;
+        shockwaveRing.sharedMaterial = mat;
         shockwaveRing.sortingOrder = sortingOrder;
 
         StartCoroutine(AnimateShockwaveRoutine(explosionRadius));
