@@ -7,6 +7,12 @@ public class RestService : MonoBehaviour
 
     private void HandleRest(GameObject player)
     {
+        PlayerSkillController skillController = player.GetComponentInChildren<PlayerSkillController>();
+        if (skillController != null)
+        {
+            skillController.RefillAllSkillCharges();
+        }
+
         if (player == null) return;
 
         CoreHealth health = player.GetComponentInChildren<CoreHealth>();

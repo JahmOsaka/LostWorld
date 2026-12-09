@@ -56,7 +56,20 @@ public class UIManager : MonoBehaviour
     [Header("UI Elements: Character Portrait")]
     public Image characterPortraitImage;
 
-    [Header("UI Elements: Skill Carousel (3 Diamonds)")]
+    [Header("UI Elements: Skill Carousel")]
+    [Header("Skill Carousel Frame & Glow")]
+    public Image currentSkillFrame;
+    public GameObject currentSkillOuterGlow;
+    public Image currentSkillTopPointer;
+    public SkillFramePulse currentSkillFramePulse;
+    [SerializeField] private Color insufficientMpFrameColor = new Color(0.45f, 0.45f, 0.52f, 0.85f);
+    [SerializeField] private Color emptyChargesFrameColor = new Color(0.85f, 0.25f, 0.3f, 0.9f);
+
+    private Color originalSkillFrameColor = Color.white;
+    private Color originalTopPointerColor = Color.white;
+
+    public TextMeshProUGUI currentSkillChargesText;
+    private PlayerSkillController playerSkillController;
     public Image prevSkillIcon;
     public Image currentSkillIcon;
     public Image nextSkillIcon;
@@ -66,6 +79,21 @@ public class UIManager : MonoBehaviour
     [SerializeField] private Color insufficientEnergySkillTint = new Color(0.42f, 0.42f, 0.5f, 0.72f);
     [SerializeField] private float switchPunchScale = 1.18f;
     [SerializeField] private float switchPunchReturnSpeed = 14f;
+    [SerializeField] private RectTransform prevCycleHintTransform;
+    [SerializeField] private RectTransform nextCycleHintTransform;
+    [SerializeField] private float switchSlideOffset = 22f;
+    [SerializeField] private float switchSlideReturnSpeed = 18f;
+
+    private Vector2 baseCurrentSlotAnchoredPos;
+    private bool hasCachedCurrentSlotPos;
+
+    [Header("Skill Cooldown Overlay")]
+    public Image currentSkillCooldownOverlay;
+    public TextMeshProUGUI currentSkillCooldownText;
+    [SerializeField] private float cooldownReadyPunchScale = 1.12f;
+
+    private bool wasSkillOnCooldown;
+    private SkillData lastCooldownCheckedSkill;
 
     [Header("UI Elements: Life Gems (Potions)")]
     public Image[] potionIcons;
@@ -136,6 +164,12 @@ public class UIManager : MonoBehaviour
                 : energyBarContainer.rect.width;
             targetEnergyBarWidth = baseEnergyBarWidth;
         }
+
+        if (currentSkillFrame != null)
+            originalSkillFrameColor = currentSkillFrame.color;
+
+        if (currentSkillTopPointer != null)
+            originalTopPointerColor = currentSkillTopPointer.color;
     }
 
     private void OnEnable()
@@ -205,10 +239,23 @@ public class UIManager : MonoBehaviour
 
         if (currencyText != null)
             currencyText.text = targetCurrency.ToString();
+
+        if (currentSkillSlotTransform != null)
+        {
+            baseCurrentSlotAnchoredPos = currentSkillSlotTransform.anchoredPosition;
+            hasCachedCurrentSlotPos = true;
+        }
+
+        if (currentSkillCooldownOverlay != null)
+            currentSkillCooldownOverlay.fillAmount = 0f;
+
+        if (currentSkillCooldownText != null)
+            currentSkillCooldownText.gameObject.SetActive(false);
     }
 
     private void Update()
     {
+        UpdateSkillCooldownUI();
         float dt = Time.unscaledDeltaTime;
 
         if (barLerpSpeed > 0f)
@@ -343,6 +390,21 @@ public class UIManager : MonoBehaviour
             if ((currentSkillSlotTransform.localScale - Vector3.one).sqrMagnitude < 0.0001f)
                 currentSkillSlotTransform.localScale = Vector3.one;
         }
+
+        if (currentSkillSlotTransform != null && hasCachedCurrentSlotPos &&
+    currentSkillSlotTransform.anchoredPosition != baseCurrentSlotAnchoredPos)
+        {
+            currentSkillSlotTransform.anchoredPosition = Vector2.Lerp(
+                currentSkillSlotTransform.anchoredPosition,
+                baseCurrentSlotAnchoredPos,
+                dt * switchSlideReturnSpeed
+            );
+            if ((currentSkillSlotTransform.anchoredPosition - baseCurrentSlotAnchoredPos).sqrMagnitude < 0.05f)
+                currentSkillSlotTransform.anchoredPosition = baseCurrentSlotAnchoredPos;
+        }
+
+        ReturnScaleToOne(prevCycleHintTransform, dt);
+        ReturnScaleToOne(nextCycleHintTransform, dt);
     }
     public void PlayNotEnoughEnergyFeedback()
     {
@@ -374,6 +436,9 @@ public class UIManager : MonoBehaviour
 
         if (playerHealth == null && playerStats != null)
             playerHealth = playerStats.GetComponent<CoreHealth>();
+
+        if (playerSkillController == null && playerStats != null)
+            playerSkillController = playerStats.GetComponentInChildren<PlayerSkillController>();
     }
 
     private void UpdateHealthUI()
@@ -488,8 +553,44 @@ public class UIManager : MonoBehaviour
             currentSkillIcon.sprite = newSkillSprite;
         }
     }
+    private void UpdateSkillCooldownUI()
+    {
+        if (playerSkillController == null) TryFindPlayer();
+        if (playerSkillController == null) return;
 
-    public void UpdateSkillCarousel(SkillData prevSkill, SkillData currentSkill, SkillData nextSkill, bool playSwitchFeedback = false)
+        bool hasSkill = currentDisplayedSkill != null;
+        bool isOnCooldown = hasSkill && playerSkillController.IsSkillOnCooldown(currentDisplayedSkill);
+
+        if (currentSkillCooldownOverlay != null)
+        {
+            currentSkillCooldownOverlay.fillAmount = isOnCooldown
+                ? playerSkillController.GetCooldownNormalized(currentDisplayedSkill)
+                : 0f;
+        }
+
+        if (currentSkillCooldownText != null)
+        {
+            currentSkillCooldownText.gameObject.SetActive(isOnCooldown);
+            if (isOnCooldown)
+            {
+                float remaining = playerSkillController.GetCooldownRemaining(currentDisplayedSkill);
+                currentSkillCooldownText.text = remaining >= 1f
+                    ? Mathf.CeilToInt(remaining).ToString()
+                    : remaining.ToString("0.0");
+            }
+        }
+
+        bool sameSkill = currentDisplayedSkill == lastCooldownCheckedSkill;
+        if (sameSkill && wasSkillOnCooldown && !isOnCooldown && hasSkill && currentSkillSlotTransform != null)
+        {
+            currentSkillSlotTransform.localScale = Vector3.one * cooldownReadyPunchScale;
+        }
+
+        wasSkillOnCooldown = isOnCooldown;
+        lastCooldownCheckedSkill = currentDisplayedSkill;
+    }
+
+    public void UpdateSkillCarousel(SkillData prevSkill, SkillData currentSkill, SkillData nextSkill, bool playSwitchFeedback = false, int switchDirection = 0)
     {
         currentDisplayedSkill = currentSkill;
 
@@ -502,20 +603,100 @@ public class UIManager : MonoBehaviour
         if (playSwitchFeedback && currentSkillSlotTransform != null)
         {
             currentSkillSlotTransform.localScale = Vector3.one * switchPunchScale;
+
+            if (hasCachedCurrentSlotPos && switchDirection != 0)
+            {
+                currentSkillSlotTransform.anchoredPosition =
+                    baseCurrentSlotAnchoredPos + new Vector2(switchDirection * switchSlideOffset, 0f);
+            }
+
+            RectTransform activeHint = switchDirection < 0 ? prevCycleHintTransform : (switchDirection > 0 ? nextCycleHintTransform : null);
+            if (activeHint != null)
+            {
+                activeHint.localScale = Vector3.one * 1.25f;
+            }
         }
     }
 
     private void UpdateCurrentSkillAffordability()
     {
-        if (currentSkillIcon == null || !currentSkillIcon.enabled) return;
-
-        bool canAfford = true;
-        if (currentDisplayedSkill is ActiveSkillData activeSkill && playerStats != null)
+        if (currentSkillIcon == null || !currentSkillIcon.enabled)
         {
-            canAfford = playerStats.currentEnergy >= activeSkill.mpCost;
+            if (currentSkillChargesText != null) currentSkillChargesText.gameObject.SetActive(false);
+            ApplySkillFrameState(hasSkill: false, canAffordMp: false, hasCharges: false);
+            return;
         }
 
-        currentSkillIcon.color = canAfford ? Color.white : insufficientEnergySkillTint;
+        bool canAffordMp = true;
+        bool hasCharges = true;
+
+        if (currentDisplayedSkill is ActiveSkillData activeSkill)
+        {
+            if (playerStats != null)
+                canAffordMp = playerStats.currentEnergy >= activeSkill.mpCost;
+
+            if (playerSkillController != null && activeSkill.maxCharges > 0)
+            {
+                int cur = playerSkillController.GetCurrentCharges(activeSkill);
+                hasCharges = cur > 0;
+                if (currentSkillChargesText != null)
+                {
+                    currentSkillChargesText.gameObject.SetActive(true);
+                    currentSkillChargesText.text = $"{cur}/{activeSkill.maxCharges}";
+                    currentSkillChargesText.color = hasCharges ? Color.white : energyFailFlashColor;
+                }
+            }
+            else if (currentSkillChargesText != null)
+            {
+                currentSkillChargesText.gameObject.SetActive(false);
+            }
+        }
+        else if (currentSkillChargesText != null)
+        {
+            currentSkillChargesText.gameObject.SetActive(false);
+        }
+
+        bool isReady = canAffordMp && hasCharges;
+        currentSkillIcon.color = isReady ? Color.white : insufficientEnergySkillTint;
+        ApplySkillFrameState(hasSkill: true, canAffordMp: canAffordMp, hasCharges: hasCharges);
+    }
+
+    private void ApplySkillFrameState(bool hasSkill, bool canAffordMp, bool hasCharges)
+    {
+        bool isReady = hasSkill && canAffordMp && hasCharges;
+
+        if (currentSkillOuterGlow != null)
+            currentSkillOuterGlow.SetActive(isReady);
+
+        if (currentSkillFramePulse != null)
+            currentSkillFramePulse.enabled = isReady;
+
+        Color targetFrameColor;
+        if (!hasSkill)
+        {
+            targetFrameColor = insufficientMpFrameColor;
+        }
+        else if (!hasCharges)
+        {
+            targetFrameColor = emptyChargesFrameColor;
+        }
+        else if (!canAffordMp)
+        {
+            targetFrameColor = insufficientMpFrameColor;
+        }
+        else
+        {
+            targetFrameColor = originalSkillFrameColor;
+        }
+
+        if (currentSkillFrame != null)
+            currentSkillFrame.color = targetFrameColor;
+
+        if (currentSkillTopPointer != null)
+        {
+            currentSkillTopPointer.gameObject.SetActive(hasSkill);
+            currentSkillTopPointer.color = isReady ? originalTopPointerColor : targetFrameColor;
+        }
     }
 
     private void ApplySkillSlotIcon(Image targetImage, SkillData skill, float alpha)
@@ -543,5 +724,12 @@ public class UIManager : MonoBehaviour
         {
             characterPortraitImage.sprite = portraitSprite;
         }
+    }
+
+    private void ReturnScaleToOne(RectTransform target, float dt)
+    {
+        if (target == null || target.localScale == Vector3.one) return;
+        target.localScale = Vector3.Lerp(target.localScale, Vector3.one, dt * switchPunchReturnSpeed);
+        if ((target.localScale - Vector3.one).sqrMagnitude < 0.0001f) target.localScale = Vector3.one;
     }
 }

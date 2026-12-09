@@ -27,6 +27,8 @@ public class CoreHealth : MonoBehaviour, IDamageable
     public static event Action OnHealthChanged;
     public static event Action<GameObject> OnPlayerDeathGlobal;
 
+    public event Func<bool> OnBeforeDeath;
+
     private void Awake()
     {
         currentHealth = maxHealth;
@@ -91,6 +93,13 @@ public class CoreHealth : MonoBehaviour, IDamageable
 
         if (currentHealth <= 0)
         {
+            if (OnBeforeDeath != null && OnBeforeDeath.Invoke())
+            {
+                currentHealth = 1;
+                OnHealthChanged?.Invoke();
+                return;
+            }
+
             Die();
         }
         else if (invincibilityDuration > 0f)

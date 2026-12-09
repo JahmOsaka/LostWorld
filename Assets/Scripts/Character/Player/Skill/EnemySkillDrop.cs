@@ -7,64 +7,67 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
     private static Material sharedWhipMaterial;
 
     [Header("Skill Drop Settings (GDD: Perish Absorb)")]
-    [Tooltip("The skill or ability unlocked upon successfully absorbing this enemy.")]
+    [Tooltip("The skill or ability unlocked/refilled upon absorbing this enemy.")]
     public SkillData skillToDrop;
-
-    [Tooltip("HP ratio threshold required to trigger absorption (GDD specifies 10% = 0.1).")]
-    [Range(0.05f, 0.9f)]
-    public float hpThresholdPercent = 0.1f;
-
-    [Tooltip("Maximum distance from the player to allow skill absorption.")]
+    [Tooltip("Maximum distance from the player to allow Absorb / Execute.")]
     public float absorbRange = 3.5f;
 
+    [Header("Exhausted / Stagger State")]
+    [Tooltip("Total seconds the enemy stays exhausted before recovering HP.")]
+    [SerializeField] private float exhaustedDuration = 5.0f;
+    [Tooltip("Invincibility grace period at the start of exhaustion to prevent accidental combo kills.")]
+    [SerializeField] private float accidentGraceDuration = 0.45f;
+    [Tooltip("Final seconds before recovery where the enemy shakes faster as a warning.")]
+    [SerializeField] private float recoveryWarningDuration = 1.5f;
+    [Tooltip("Fraction of Max HP restored if the enemy recovers (e.g. 0.35 = 35%).")]
+    [Range(0.1f, 0.8f)][SerializeField] private float recoverHpPercent = 0.35f;
+    [Tooltip("Bonus MP granted when executing an exhausted enemy without Perish.")]
+    [SerializeField] private float executeBonusMp = 20f;
+
     [Header("Target Highlight & Visual Cue")]
-    [Tooltip("(Optional) SpriteHighlight component to show an outline when this enemy is the active absorb target.")]
     public SpriteHighlight highlightEffect;
-    [Tooltip("Tint color pulsed on the enemy when its HP is low enough to be absorbed.")]
-    public Color absorbablePulseColor = new Color(1f, 0.55f, 0.55f, 1f);
+    public Color exhaustedPulseColor = new Color(1f, 0.55f, 0.55f, 1f);
+    public Color warningPulseColor = new Color(1f, 0.9f, 0.35f, 1f);
 
     [Header("Tech Art: Rubber Band Whip Bind")]
-    [Tooltip("Multiplier applied to the collider width for the whip bands (1.0 = exact collider width).")]
     public float bandWidthMultiplier = 1.05f;
-    [Tooltip("Duration of the whip binding and enemy struggling sequence (in seconds).")]
     public float bindDuration = 1.0f;
-    [Tooltip("Line width of the procedural whip.")]
     public float whipWidth = 0.07f;
-    [Tooltip("Number of tight horizontal whip bands wrapped around the enemy's waist.")]
     [Range(1, 4)] public int bandCount = 2;
 
     [Header("Tech Art: Jelly Struggle (Squash, Stretch & Tilt)")]
-    [Tooltip("Speed of the jelly wobble and left-right tilting (lower values feel more jelly-like).")]
     public float jellyWobbleSpeed = 15f;
-    [Tooltip("Intensity of the squash and stretch deformation while bound.")]
     public float jellyScaleAmount = 0.18f;
-    [Tooltip("Maximum angle (in degrees) the enemy tilts left and right while struggling.")]
     public float struggleTiltAngle = 14f;
-    [Tooltip("Horizontal shifting distance while struggling.")]
     public float struggleShiftX = 0.05f;
 
     [Header("Visuals")]
-    [Tooltip("VFX prefab spawned when the skill absorption completes.")]
     public GameObject absorbSuccessVFX;
 
     [Header("References (Auto-assigned if empty)")]
-    [Tooltip("(Optional) Body collider used to size the whip bind. Auto-finds the first non-trigger Collider2D if empty.")]
     public Collider2D enemyBodyCollider;
-    [Tooltip("Reference to the enemy's CoreHealth component.")]
     public CoreHealth enemyHealth;
 
     private Enemy enemyScript;
+    private EnemyContact[] contactDamages;
     private EnemyDropController dropController;
     private Transform enemyVisual;
     private SpriteRenderer enemySpriteRenderer;
     private Color originalSpriteColor = Color.white;
+    private Vector3 baseVisualScale = Vector3.one;
+    private Vector3 baseVisualLocalPos;
+    private Quaternion baseVisualLocalRot = Quaternion.identity;
+
     private Transform playerTransform;
     private Player playerComp;
     private PlayerSkillController playerSkill;
+    private PlayerStats playerStats;
 
+    private Coroutine exhaustedCoroutine;
     private Coroutine absorbCoroutine;
-    private bool isAbsorbing = false;
-    private bool isHighlighted = false;
+    private bool isExhausted;
+    private bool isAbsorbing;
+    private bool isHighlighted;
 
     public DropTrigger TriggerMode => DropTrigger.OnAbsorb;
 
@@ -72,34 +75,36 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
     {
         if (enemyHealth == null) enemyHealth = GetComponent<CoreHealth>();
         enemyScript = GetComponent<Enemy>();
+        contactDamages = GetComponentsInChildren<EnemyContact>(true);
         dropController = GetComponent<EnemyDropController>();
         enemySpriteRenderer = GetComponentInChildren<SpriteRenderer>();
         if (enemySpriteRenderer != null) originalSpriteColor = enemySpriteRenderer.color;
-
         if (highlightEffect == null) highlightEffect = GetComponentInChildren<SpriteHighlight>();
 
         Transform foundVisual = transform.Find("Visual");
-        if (foundVisual != null)
+        enemyVisual = foundVisual != null
+            ? foundVisual
+            : (enemySpriteRenderer != null ? enemySpriteRenderer.transform : transform);
+
+        if (enemyVisual != null)
         {
-            enemyVisual = foundVisual;
-        }
-        else
-        {
-            enemyVisual = (enemySpriteRenderer != null) ? enemySpriteRenderer.transform : transform;
+            baseVisualScale = enemyVisual.localScale;
+            baseVisualLocalPos = enemyVisual.localPosition;
+            baseVisualLocalRot = enemyVisual.localRotation;
         }
 
-        if (enemyBodyCollider == null)
+        if (enemyBodyCollider == null) enemyBodyCollider = FindBodyCollider();
+
+        if (enemyHealth != null)
         {
-            enemyBodyCollider = FindBodyCollider();
+            enemyHealth.OnBeforeDeath += HandleBeforeDeath;
+            enemyHealth.OnDeath.AddListener(HandleEnemyDied);
         }
 
         RespawnManager.RegisterRespawnable(this);
     }
 
-    private void Start()
-    {
-        FindPlayerReferences();
-    }
+    private void Start() => FindPlayerReferences();
 
     private void OnDisable()
     {
@@ -109,7 +114,223 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
 
     private void OnDestroy()
     {
+        if (enemyHealth != null)
+        {
+            enemyHealth.OnBeforeDeath -= HandleBeforeDeath;
+            enemyHealth.OnDeath.RemoveListener(HandleEnemyDied);
+        }
         RespawnManager.UnregisterRespawnable(this);
+    }
+
+    private bool HandleBeforeDeath()
+    {
+        if (!this.enabled || !gameObject.activeInHierarchy) return false;
+        if (isExhausted || isAbsorbing) return false;
+
+        EnterExhaustedState();
+        return true;
+    }
+
+    private void HandleEnemyDied()
+    {
+        StopExhaustedState(restoreAI: false);
+    }
+
+    private void EnterExhaustedState()
+    {
+        isExhausted = true;
+
+        if (enemyScript != null)
+        {
+            enemyScript.DisableAllAttackHitboxes();
+            enemyScript.enabled = false;
+            if (enemyScript.anim != null) enemyScript.anim.speed = 0f;
+        }
+
+        SetContactDamageEnabled(false);
+
+        Rigidbody2D rb = GetComponent<Rigidbody2D>();
+        if (rb != null) rb.linearVelocity = Vector2.zero;
+
+        if (exhaustedCoroutine != null) StopCoroutine(exhaustedCoroutine);
+        exhaustedCoroutine = StartCoroutine(ExhaustedRoutine());
+    }
+
+    private IEnumerator ExhaustedRoutine()
+    {
+        if (enemyHealth != null && accidentGraceDuration > 0f)
+        {
+            enemyHealth.SetInvincible(true);
+        }
+
+        float elapsed = 0f;
+        bool graceEnded = accidentGraceDuration <= 0f;
+
+        while (elapsed < exhaustedDuration && isExhausted && !isAbsorbing)
+        {
+            elapsed += Time.deltaTime;
+
+            if (!graceEnded && elapsed >= accidentGraceDuration)
+            {
+                graceEnded = true;
+                enemyHealth?.SetInvincible(false);
+            }
+
+            float remaining = exhaustedDuration - elapsed;
+            bool isWarning = remaining <= recoveryWarningDuration;
+
+            UpdateExhaustedVisual(elapsed, isWarning);
+            UpdateInteractPrompt();
+
+            yield return null;
+        }
+
+        if (isExhausted && !isAbsorbing)
+        {
+            RecoverFromExhausted();
+        }
+    }
+
+    private void UpdateExhaustedVisual(float elapsed, bool isWarning)
+    {
+        if (enemyVisual != null)
+        {
+            float breathSpeed = isWarning ? 18f : 5f;
+            float wave = Mathf.Sin(elapsed * breathSpeed);
+            float scaleX = baseVisualScale.x * (1.08f + wave * 0.04f);
+            float scaleY = baseVisualScale.y * (0.85f - wave * 0.04f);
+            enemyVisual.localScale = new Vector3(scaleX, scaleY, baseVisualScale.z);
+
+            float shakeX = isWarning ? Mathf.Sin(elapsed * 55f) * 0.04f : 0f;
+            enemyVisual.localPosition = baseVisualLocalPos + new Vector3(shakeX, 0f, 0f);
+        }
+
+        if (enemySpriteRenderer != null)
+        {
+            float pulseSpeed = isWarning ? 16f : 6f;
+            float pulse = (Mathf.Sin(elapsed * pulseSpeed) + 1f) * 0.5f;
+            Color targetCol = isWarning ? warningPulseColor : exhaustedPulseColor;
+            enemySpriteRenderer.color = Color.Lerp(originalSpriteColor, targetCol, pulse * 0.65f);
+        }
+    }
+
+    private void UpdateInteractPrompt()
+    {
+        if (playerTransform == null || playerSkill == null)
+        {
+            FindPlayerReferences();
+            return;
+        }
+
+        float dist = Vector2.Distance(transform.position, playerTransform.position);
+        if (dist <= absorbRange)
+        {
+            string label = BuildPromptLabel();
+            InteractPromptUI.Instance?.Register(this, label, StartPromptAction, SetTargetHighlight, "F");
+        }
+        else
+        {
+            SetTargetHighlight(false);
+            InteractPromptUI.Instance?.Unregister(this);
+        }
+    }
+
+    private string BuildPromptLabel()
+    {
+        if (playerSkill != null && playerSkill.hasPerish && skillToDrop != null)
+        {
+            bool alreadyOwned = playerSkill.HasUnlockedCombatSkill(skillToDrop);
+            string name = !string.IsNullOrEmpty(skillToDrop.skillName) ? skillToDrop.skillName : "Essence";
+            return alreadyOwned
+                ? $"Refill <color=#59D8FF>{name}</color>"
+                : $"Absorb <color=#FFD700>{name}</color>";
+        }
+
+        return "Execute";
+    }
+
+    private void RecoverFromExhausted()
+    {
+        StopExhaustedState(restoreAI: true);
+
+        if (enemyHealth != null)
+        {
+            enemyHealth.SetInvincible(false);
+            int restoredHp = Mathf.Max(1, Mathf.RoundToInt(enemyHealth.maxHealth * recoverHpPercent));
+            enemyHealth.SetHealth(restoredHp);
+        }
+
+        GetComponentInChildren<HitFlash>()?.TriggerFlash(0.12f);
+    }
+
+    private void StopExhaustedState(bool restoreAI)
+    {
+        isExhausted = false;
+
+        if (exhaustedCoroutine != null)
+        {
+            StopCoroutine(exhaustedCoroutine);
+            exhaustedCoroutine = null;
+        }
+
+        SetTargetHighlight(false);
+        InteractPromptUI.Instance?.Unregister(this);
+        RestoreVisualTransform();
+
+        if (restoreAI)
+        {
+            SetContactDamageEnabled(true);
+            if (enemyScript != null)
+            {
+                enemyScript.enabled = true;
+                if (enemyScript.anim != null) enemyScript.anim.speed = 1f;
+            }
+        }
+    }
+
+    private void StartPromptAction()
+    {
+        if (isAbsorbing || !isExhausted) return;
+
+        StopExhaustedState(restoreAI: false);
+        enemyHealth?.SetInvincible(true);
+
+        if (playerSkill != null && playerSkill.hasPerish && skillToDrop != null)
+        {
+            absorbCoroutine = StartCoroutine(AbsorbBindRoutine());
+        }
+        else
+        {
+            ExecuteFinisher();
+        }
+    }
+
+    private void ExecuteFinisher()
+    {
+        isAbsorbing = true;
+
+        if (playerStats != null && executeBonusMp > 0f)
+        {
+            playerStats.RestoreEnergy(executeBonusMp);
+        }
+
+        if (GameFeelManager.Instance != null)
+        {
+            GameFeelManager.Instance.TriggerHitstop(0.08f);
+            if (Camera.main != null)
+                GameFeelManager.Instance.TriggerShake(0.14f, 0.14f, Camera.main.transform);
+        }
+
+        if (absorbSuccessVFX != null)
+        {
+            Instantiate(absorbSuccessVFX, transform.position, Quaternion.identity);
+        }
+
+        enemyHealth?.SetInvincible(false);
+        if (enemyHealth != null) enemyHealth.Die();
+        else Destroy(gameObject);
+
+        this.enabled = false;
     }
 
     public void OnRespawn()
@@ -120,16 +341,8 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
             absorbCoroutine = null;
         }
 
+        StopExhaustedState(restoreAI: true);
         isAbsorbing = false;
-        isHighlighted = false;
-        SetTargetHighlight(false);
-        InteractPromptUI.Instance?.Unregister(this);
-
-        if (enemySpriteRenderer != null)
-        {
-            enemySpriteRenderer.color = originalSpriteColor;
-        }
-
         this.enabled = true;
     }
 
@@ -160,51 +373,30 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
             playerTransform = playerObj.transform;
             playerComp = playerObj.GetComponentInParent<Player>() ?? playerObj.GetComponent<Player>();
             playerSkill = playerObj.GetComponentInParent<PlayerSkillController>() ?? playerObj.GetComponentInChildren<PlayerSkillController>();
+            playerStats = playerObj.GetComponentInParent<PlayerStats>() ?? playerObj.GetComponentInChildren<PlayerStats>();
         }
     }
 
-    private void Update()
+    private void SetContactDamageEnabled(bool active)
     {
-        if (isAbsorbing) return;
-
-        if (playerTransform == null || playerSkill == null)
+        if (contactDamages == null) return;
+        for (int i = 0; i < contactDamages.Length; i++)
         {
-            FindPlayerReferences();
-            return;
+            if (contactDamages[i] != null) contactDamages[i].enabled = active;
         }
+    }
 
-        if (enemyHealth == null || enemyHealth.currentHealth <= 0 || !playerSkill.hasPerish)
+    private void RestoreVisualTransform()
+    {
+        if (enemyVisual != null)
         {
-            SetTargetHighlight(false);
-            InteractPromptUI.Instance?.Unregister(this);
-            return;
+            enemyVisual.localScale = baseVisualScale;
+            enemyVisual.localPosition = baseVisualLocalPos;
+            enemyVisual.localRotation = baseVisualLocalRot;
         }
-
-        float currentHpRatio = (float)enemyHealth.currentHealth / enemyHealth.maxHealth;
-        bool isLowHP = currentHpRatio <= hpThresholdPercent;
-
-        if (isLowHP && enemySpriteRenderer != null)
+        if (enemySpriteRenderer != null)
         {
-            float pulse = (Mathf.Sin(Time.time * 8f) + 1f) * 0.5f;
-            enemySpriteRenderer.color = Color.Lerp(originalSpriteColor, absorbablePulseColor, pulse * 0.6f);
-        }
-
-        float distanceToPlayer = Vector2.Distance(transform.position, playerTransform.position);
-        bool isInRange = distanceToPlayer <= absorbRange;
-
-        if (isLowHP && isInRange)
-        {
-            string skillName = (skillToDrop != null && !string.IsNullOrEmpty(skillToDrop.skillName))
-                ? skillToDrop.skillName
-                : "Essence";
-            string label = $"Absorb <color=#FFD700>{skillName}</color>";
-
-            InteractPromptUI.Instance?.Register(this, label, StartAbsorbFromPrompt, SetTargetHighlight, "F");
-        }
-        else
-        {
-            SetTargetHighlight(false);
-            InteractPromptUI.Instance?.Unregister(this);
+            enemySpriteRenderer.color = originalSpriteColor;
         }
     }
 
@@ -223,47 +415,21 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
     private Color GetWhipColor()
     {
         if (playerComp != null && playerComp.playerData != null)
-        {
             return playerComp.playerData.whipBindColor;
-        }
         return DefaultWhipColor;
     }
 
     private static Material GetSharedWhipMaterial()
     {
         if (sharedWhipMaterial == null)
-        {
             sharedWhipMaterial = new Material(Shader.Find("Sprites/Default"));
-        }
         return sharedWhipMaterial;
-    }
-
-    private void StartAbsorbFromPrompt()
-    {
-        if (isAbsorbing) return;
-        SetTargetHighlight(false);
-        InteractPromptUI.Instance?.Unregister(this);
-        absorbCoroutine = StartCoroutine(AbsorbBindRoutine());
     }
 
     private IEnumerator AbsorbBindRoutine()
     {
         isAbsorbing = true;
-        InteractPromptUI.Instance?.Unregister(this);
-        if (enemySpriteRenderer != null) enemySpriteRenderer.color = originalSpriteColor;
-
-        if (enemyScript != null)
-        {
-            enemyScript.DisableAllAttackHitboxes();
-            enemyScript.enabled = false;
-        }
-        if (enemyScript != null && enemyScript.anim != null)
-        {
-            enemyScript.anim.speed = 0f;
-        }
-
-        Rigidbody2D enemyRb = GetComponent<Rigidbody2D>();
-        if (enemyRb != null) enemyRb.linearVelocity = Vector2.zero;
+        RestoreVisualTransform();
 
         if (playerComp != null)
         {
@@ -274,7 +440,6 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
         }
 
         Bounds targetBounds = GetBindBounds();
-
         Vector3 baseCenterOffset = targetBounds.center - transform.position;
         float halfWidth = Mathf.Max(0.15f, targetBounds.extents.x * bandWidthMultiplier);
         float bandSpacing = Mathf.Clamp(targetBounds.extents.y * 0.25f, 0.04f, 0.12f);
@@ -303,14 +468,9 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
 
         int ropeSegments = 8;
         int pointsPerBand = 12;
-        int wrapSegments = bandCount * pointsPerBand;
-        lr.positionCount = ropeSegments + wrapSegments;
+        lr.positionCount = ropeSegments + (bandCount * pointsPerBand);
 
-        Vector3 originalVisualScale = enemyVisual.localScale;
-        Vector3 originalVisualLocalPos = enemyVisual.localPosition;
-        Quaternion originalVisualLocalRot = enemyVisual.localRotation;
         HitFlash enemyFlash = GetComponentInChildren<HitFlash>();
-
         float elapsed = 0f;
         float nextFlashTime = 0.15f;
 
@@ -325,16 +485,16 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
             float constrictX = Mathf.Lerp(1f, 0.72f, progress);
             float bulgeY = Mathf.Lerp(1f, 1.28f, progress);
 
-            float currentScaleX = originalVisualScale.x * (constrictX + wave * jellyScaleAmount * (1f - progress * 0.3f));
-            float currentScaleY = originalVisualScale.y * (bulgeY - wave * jellyScaleAmount);
-            enemyVisual.localScale = new Vector3(currentScaleX, currentScaleY, originalVisualScale.z);
+            float currentScaleX = baseVisualScale.x * (constrictX + wave * jellyScaleAmount * (1f - progress * 0.3f));
+            float currentScaleY = baseVisualScale.y * (bulgeY - wave * jellyScaleAmount);
+            enemyVisual.localScale = new Vector3(currentScaleX, currentScaleY, baseVisualScale.z);
 
             float tiltZ = wave * struggleTiltAngle * (0.6f + progress * 0.4f);
-            enemyVisual.localRotation = originalVisualLocalRot * Quaternion.Euler(0f, 0f, tiltZ);
+            enemyVisual.localRotation = baseVisualLocalRot * Quaternion.Euler(0f, 0f, tiltZ);
 
             float shiftX = wave * struggleShiftX;
             float shiftY = Mathf.Abs(secondaryWave) * 0.03f;
-            enemyVisual.localPosition = originalVisualLocalPos + new Vector3(shiftX, shiftY, 0f);
+            enemyVisual.localPosition = baseVisualLocalPos + new Vector3(shiftX, shiftY, 0f);
 
             float handHeightOffset = (playerComp != null) ? -0.1f : 0f;
             Vector3 handPos = playerTransform != null
@@ -342,7 +502,6 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
                 : transform.position;
 
             Vector3 waistCenter = transform.position + baseCenterOffset + new Vector3(shiftX, shiftY, 0f);
-
             float extendT = Mathf.Clamp01(progress / 0.12f);
             Vector3 currentTarget = Vector3.Lerp(handPos, waistCenter, extendT);
 
@@ -350,11 +509,9 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
             {
                 float t = (float)i / (ropeSegments - 1);
                 Vector3 pos = Vector3.Lerp(handPos, currentTarget, t);
-
                 float sag = Mathf.Sin(t * Mathf.PI) * Mathf.Lerp(0.08f, 0.01f, progress);
                 float tensionVibration = Mathf.Sin(t * Mathf.PI) * wave * 0.025f;
                 pos.y += -sag + tensionVibration;
-
                 lr.SetPosition(i, pos);
             }
 
@@ -364,18 +521,15 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
             for (int b = 0; b < bandCount; b++)
             {
                 float bandOffsetY = (b - (bandCount - 1) * 0.5f) * bandSpacing;
-
                 for (int p = 0; p < pointsPerBand; p++)
                 {
                     float pt = (float)p / (pointsPerBand - 1);
                     float angle = pt * Mathf.PI * 2f;
-
                     Vector3 localBandPos = new Vector3(
                         Mathf.Cos(angle) * currentBandRadiusX,
                         bandOffsetY + Mathf.Sin(angle) * currentBandRadiusY,
                         0f
                     );
-
                     Vector3 rotatedBandPos = Quaternion.Euler(0f, 0f, tiltZ) * localBandPos;
                     lr.SetPosition(ropeSegments + (b * pointsPerBand) + p, currentTarget + rotatedBandPos);
                 }
@@ -392,16 +546,9 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
 
         if (whipLineObj != null) Destroy(whipLineObj);
 
-        if (enemyVisual != null)
-        {
-            enemyVisual.localScale = originalVisualScale;
-            enemyVisual.localPosition = originalVisualLocalPos;
-            enemyVisual.localRotation = originalVisualLocalRot;
-        }
+        RestoreVisualTransform();
         if (enemyScript != null && enemyScript.anim != null)
-        {
             enemyScript.anim.speed = 1f;
-        }
 
         if (playerComp != null)
         {
@@ -424,56 +571,29 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
     {
         GameObject collector = playerComp != null ? playerComp.gameObject : null;
 
-        if (dropController != null)
-        {
-            dropController.NotifyAbsorbed(collector);
-        }
-        else
-        {
-            ExecuteDrop(transform.position, collector);
-        }
+        if (dropController != null) dropController.NotifyAbsorbed(collector);
+        else ExecuteDrop(transform.position, collector);
 
-        if (enemyHealth != null)
-        {
-            enemyHealth.Die();
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
+        enemyHealth?.SetInvincible(false);
+        if (enemyHealth != null) enemyHealth.Die();
+        else Destroy(gameObject);
 
         this.enabled = false;
     }
 
     private Collider2D FindBodyCollider()
     {
-        Collider2D[] colliders = GetComponents<Collider2D>();
-        foreach (Collider2D col in colliders)
-        {
+        foreach (Collider2D col in GetComponents<Collider2D>())
             if (col != null && !col.isTrigger) return col;
-        }
-
-        Collider2D[] childColliders = GetComponentsInChildren<Collider2D>();
-        foreach (Collider2D col in childColliders)
-        {
+        foreach (Collider2D col in GetComponentsInChildren<Collider2D>())
             if (col != null && !col.isTrigger) return col;
-        }
-
         return GetComponent<Collider2D>();
     }
 
     private Bounds GetBindBounds()
     {
-        if (enemyBodyCollider != null && enemyBodyCollider.enabled)
-        {
-            return enemyBodyCollider.bounds;
-        }
-
-        if (enemySpriteRenderer != null)
-        {
-            return enemySpriteRenderer.bounds;
-        }
-
+        if (enemyBodyCollider != null && enemyBodyCollider.enabled) return enemyBodyCollider.bounds;
+        if (enemySpriteRenderer != null) return enemySpriteRenderer.bounds;
         return new Bounds(transform.position + Vector3.up * 0.4f, new Vector3(0.8f, 0.8f, 1f));
     }
 }

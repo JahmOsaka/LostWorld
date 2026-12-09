@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 
 public class PlayerSkillController : MonoBehaviour
 {
+    private readonly Dictionary<SkillData, int> skillCharges = new Dictionary<SkillData, int>();
     [Header("Key Abilities (Progression)")]
     public bool hasPerish = false;
     public SkillData perishSkillData;
@@ -23,6 +24,12 @@ public class PlayerSkillController : MonoBehaviour
     private PlayerStats playerStats;
     private float cooldownTimer;
     private Player player;
+
+    private readonly Dictionary<SkillData, float> skillCooldownEndTimes = new Dictionary<SkillData, float>();
+
+    public float CooldownRemaining => GetCooldownRemaining(CurrentCombatSkill);
+    public float CooldownNormalized => GetCooldownNormalized(CurrentCombatSkill);
+    public bool IsOnCooldown => IsSkillOnCooldown(CurrentCombatSkill);
 
     public SkillData CurrentCombatSkill => equippedWheelSkills[activeWheelIndex];
 
@@ -54,17 +61,18 @@ public class PlayerSkillController : MonoBehaviour
         if (inputHandler.SkillInput)
         {
             inputHandler.UseSkillInput();
-            if (cooldownTimer <= 0 && CurrentCombatSkill != null)
+            if (CurrentCombatSkill != null && !IsSkillOnCooldown(CurrentCombatSkill))
             {
-                if (HasEnoughEnergy())
+                if (HasEnoughEnergy() && HasCharges(CurrentCombatSkill))
                 {
                     player.SkillState.SetSkill(CurrentCombatSkill);
                     player.StateMachine.ChangeState(player.SkillState);
 
                     if (CurrentCombatSkill is ActiveSkillData activeSkill)
                     {
-                        cooldownTimer = activeSkill.cooldownTime;
+                        StartCooldown(activeSkill);
                         playerStats?.ConsumeEnergy(activeSkill.mpCost);
+                        ConsumeCharge(activeSkill);
                     }
                 }
                 else if (CurrentCombatSkill is ActiveSkillData)
@@ -84,13 +92,48 @@ public class PlayerSkillController : MonoBehaviour
         }
     }
 
+    public float GetCooldownRemaining(SkillData skill)
+    {
+        if (skill == null || !skillCooldownEndTimes.TryGetValue(skill, out float endTime))
+            return 0f;
+
+        return Mathf.Max(0f, endTime - Time.time);
+    }
+
+    public float GetCooldownNormalized(SkillData skill)
+    {
+        if (skill is not ActiveSkillData active || active.cooldownTime <= 0f)
+            return 0f;
+
+        float remaining = GetCooldownRemaining(skill);
+        return remaining > 0f ? Mathf.Clamp01(remaining / active.cooldownTime) : 0f;
+    }
+
+    public bool IsSkillOnCooldown(SkillData skill)
+    {
+        return GetCooldownRemaining(skill) > 0f;
+    }
+
+    private void StartCooldown(SkillData skill)
+    {
+        if (skill is ActiveSkillData active && active.cooldownTime > 0f)
+        {
+            skillCooldownEndTimes[skill] = Time.time + active.cooldownTime;
+        }
+    }
+
+    public void ClearAllCooldowns()
+    {
+        skillCooldownEndTimes.Clear();
+    }
+
     public void CycleSkill(int direction)
     {
         int nextIndex = GetAdjacentSkillIndex(direction);
         if (nextIndex != -1 && nextIndex != activeWheelIndex)
         {
             activeWheelIndex = nextIndex;
-            UpdateHUD(true);
+            UpdateHUD(true, direction);
         }
     }
 
@@ -171,7 +214,25 @@ public class PlayerSkillController : MonoBehaviour
             return;
         }
 
-        if (HasUnlockedCombatSkill(newSkill)) return;
+        if (HasUnlockedCombatSkill(newSkill))
+        {
+            if (newSkill is ActiveSkillData active && active.maxCharges > 0)
+            {
+                int refillAmount = active.chargesPerAbsorb > 0 ? active.chargesPerAbsorb : active.maxCharges;
+                RefillSkillCharges(newSkill, refillAmount);
+                int now = GetCurrentCharges(newSkill);
+                PickupNotificationUI.Instance?.Show(
+                    $"Refilled <color=#59D8FF>{active.skillName}</color> ({now}/{active.maxCharges})",
+                    active.skillIcon,
+                    new Color(0.35f, 0.85f, 1f)
+                );
+            }
+            return;
+        }
+        if (newSkill is ActiveSkillData newActive && newActive.maxCharges > 0)
+        {
+            skillCharges[newActive] = newActive.maxCharges;
+        }
 
         unlockedCombatSkills.Add(newSkill);
         PickupNotificationUI.Instance?.ShowSkillObtained(newSkill);
@@ -190,7 +251,7 @@ public class PlayerSkillController : MonoBehaviour
         }
     }
 
-    private bool HasUnlockedCombatSkill(SkillData targetSkill)
+    public bool HasUnlockedCombatSkill(SkillData targetSkill)
     {
         for (int i = 0; i < unlockedCombatSkills.Count; i++)
         {
@@ -221,6 +282,58 @@ public class PlayerSkillController : MonoBehaviour
         }
         return false;
     }
+
+    public int GetCurrentCharges(SkillData skill)
+    {
+        if (skill is not ActiveSkillData active || active.maxCharges <= 0) return -1;
+        if (!skillCharges.TryGetValue(skill, out int current))
+        {
+            current = active.maxCharges;
+            skillCharges[skill] = current;
+        }
+        return current;
+    }
+
+    public bool HasCharges(SkillData skill)
+    {
+        if (skill is not ActiveSkillData active || active.maxCharges <= 0) return true;
+        return GetCurrentCharges(skill) > 0;
+    }
+
+    private void ConsumeCharge(SkillData skill)
+    {
+        if (skill is not ActiveSkillData active || active.maxCharges <= 0) return;
+
+        int current = GetCurrentCharges(skill);
+        skillCharges[skill] = Mathf.Max(0, current - 1);
+        UpdateHUD(false);
+    }
+
+    public bool RefillSkillCharges(SkillData skill, int amount = -1)
+    {
+        if (skill is not ActiveSkillData active || active.maxCharges <= 0) return false;
+
+        int current = GetCurrentCharges(skill);
+        int add = (amount <= 0) ? active.maxCharges : amount;
+        int next = Mathf.Min(active.maxCharges, current + add);
+
+        skillCharges[skill] = next;
+        UpdateHUD(false);
+        return next > current;
+    }
+
+    public void RefillAllSkillCharges()
+    {
+        for (int i = 0; i < unlockedCombatSkills.Count; i++)
+        {
+            if (unlockedCombatSkills[i] is ActiveSkillData active && active.maxCharges > 0)
+            {
+                skillCharges[active] = active.maxCharges;
+            }
+        }
+        UpdateHUD(false);
+    }
+
     public void SelectWheelSlot(int index)
     {
         if (index >= 0 && index < equippedWheelSkills.Length)
@@ -228,10 +341,11 @@ public class PlayerSkillController : MonoBehaviour
             bool changed = activeWheelIndex != index;
             activeWheelIndex = index;
             UpdateHUD(changed);
+            ClearAllCooldowns();
         }
     }
 
-    public void UpdateHUD(bool playSwitchFeedback = false)
+    public void UpdateHUD(bool playSwitchFeedback = false, int switchDirection = 0)
     {
         if (UIManager.Instance == null) return;
 
@@ -241,7 +355,7 @@ public class PlayerSkillController : MonoBehaviour
         SkillData prevSkill = prevIdx != -1 ? equippedWheelSkills[prevIdx] : null;
         SkillData nextSkill = nextIdx != -1 ? equippedWheelSkills[nextIdx] : null;
 
-        UIManager.Instance.UpdateSkillCarousel(prevSkill, CurrentCombatSkill, nextSkill, playSwitchFeedback);
+        UIManager.Instance.UpdateSkillCarousel(prevSkill, CurrentCombatSkill, nextSkill, playSwitchFeedback, switchDirection);
     }
 
     public void LoadSavedSkills(
@@ -283,5 +397,6 @@ public class PlayerSkillController : MonoBehaviour
         }
 
         UpdateHUD(false);
+        ClearAllCooldowns();
     }
 }

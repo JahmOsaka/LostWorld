@@ -20,6 +20,8 @@ MonoBehaviour:
   cooldownTime: 8
   mpCost: 25
   castDuration: 0
+  maxCharges: 3
+  chargesPerAbsorb: 2
   orbPrefab: {fileID: 3039643184459326312, guid: 186e65529c3b5c94bba997cf9cb12fcd, type: 3}
   orbCount: 2
   centerOffset: {x: 0, y: 0.7}

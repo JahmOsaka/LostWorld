@@ -20,6 +20,8 @@ MonoBehaviour:
   cooldownTime: 2.5
   mpCost: 20
   castDuration: 0
+  maxCharges: 3
+  chargesPerAbsorb: 2
   bombPrefab: {fileID: 3764215500493448313, guid: 27183f91922ba0a439fe9c135c24bb48, type: 3}
   throwVelocity: {x: 6, y: 6}
   spawnOffset: {x: 0.6, y: 0.4}
