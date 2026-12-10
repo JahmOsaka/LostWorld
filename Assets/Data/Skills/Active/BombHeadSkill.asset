@@ -14,9 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BombHeadSkillData
   skillName: Bomb
   category: 0
-  description: 
+  description: 'Hurl an arcing bomb that blasts nearby foes after a short fuse.
+
+    <color=#FFD86B>Tip:</color>
+    Strike the bomb directly to trigger an instant detonation. '
   skillIcon: {fileID: 2060083446, guid: 45ccf99517c626b41ac1ebe5021b05a0, type: 3}
   vfxPrefab: {fileID: 7621492198514110708, guid: 691da83a2a0e2c3418bf6e0cab39a1fc, type: 3}
+  showTutorialOnFirstUnlock: 1
+  tutorialKeybind: E
+  tutorialKeyActionHint: Press to throw an explosive
   cooldownTime: 2.5
   mpCost: 20
   castDuration: 0

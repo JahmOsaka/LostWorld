@@ -209,6 +209,7 @@ public class PlayerSkillController : MonoBehaviour
             if (unlockedNew)
             {
                 PickupNotificationUI.Instance?.ShowSkillObtained(newSkill);
+                ShowSkillTutorialCard(newSkill);
             }
 
             return;
@@ -237,18 +238,21 @@ public class PlayerSkillController : MonoBehaviour
         unlockedCombatSkills.Add(newSkill);
         PickupNotificationUI.Instance?.ShowSkillObtained(newSkill);
 
-        if (IsSkillEquippedInWheel(newSkill)) return;
-
-        for (int i = 0; i < equippedWheelSkills.Length; i++)
+        if (!IsSkillEquippedInWheel(newSkill))
         {
-            if (equippedWheelSkills[i] == null)
+            for (int i = 0; i < equippedWheelSkills.Length; i++)
             {
-                equippedWheelSkills[i] = newSkill;
-                if (CurrentCombatSkill == null) activeWheelIndex = i;
-                UpdateHUD(false);
-                break;
+                if (equippedWheelSkills[i] == null)
+                {
+                    equippedWheelSkills[i] = newSkill;
+                    if (CurrentCombatSkill == null) activeWheelIndex = i;
+                    UpdateHUD(false);
+                    break;
+                }
             }
         }
+
+        ShowSkillTutorialCard(newSkill);
     }
 
     public bool HasUnlockedCombatSkill(SkillData targetSkill)
@@ -398,5 +402,56 @@ public class PlayerSkillController : MonoBehaviour
 
         UpdateHUD(false);
         ClearAllCooldowns();
+    }
+
+    private void ShowSkillTutorialCard(SkillData skill)
+    {
+        if (skill == null || !skill.showTutorialOnFirstUnlock || SkillTutorialUI.Instance == null)
+            return;
+
+        string headerTag = skill.category == SkillCategory.KeyAbility
+            ? "NEW ABILITY UNLOCKED"
+            : "NEW COMBAT SKILL";
+
+        string keyLabel = skill.tutorialKeybind;
+        string keyHint = skill.tutorialKeyActionHint;
+
+        if (string.IsNullOrWhiteSpace(keyLabel))
+        {
+            if (skill == doubleJumpSkillData || skill.skillName == "Double Jump")
+            {
+                keyLabel = "SPACE";
+                if (string.IsNullOrWhiteSpace(keyHint)) keyHint = "Press again while airborne";
+            }
+            else if (skill == superDashSkillData || skill.skillName == "Super Dash")
+            {
+                keyLabel = "SHIFT";
+                if (string.IsNullOrWhiteSpace(keyHint)) keyHint = "Hold to surge forward";
+            }
+            else if (skill is ActiveSkillData)
+            {
+                keyLabel = "E";
+                if (string.IsNullOrWhiteSpace(keyHint)) keyHint = "Press to cast equipped skill";
+            }
+        }
+
+        string desc = skill.description;
+        if (skill is ActiveSkillData active && active.maxCharges > 0)
+        {
+            desc = string.IsNullOrWhiteSpace(desc)
+                ? $"MP Cost: {active.mpCost}  |  Max Charges: {active.maxCharges}"
+                : $"{desc}\n<color=#8FA3C8>MP: {active.mpCost}  •  Charges: {active.maxCharges}</color>";
+        }
+
+        string id = !string.IsNullOrEmpty(skill.skillName) ? skill.skillName : skill.name;
+        SkillTutorialUI.Instance.ShowTutorial(
+            skillId: id,
+            skillName: skill.skillName.ToUpperInvariant(),
+            keybindLabel: keyLabel,
+            keyActionHint: keyHint,
+            description: desc,
+            icon: skill.skillIcon,
+            headerTag: headerTag
+        );
     }
 }

@@ -37,11 +37,19 @@ public class LeverInteractable : MonoBehaviour, IInteractable
     public UnityEvent OnActivated;
     public UnityEvent OnDeactivated;
 
+    [Header("Milestone Banner")]
+    [SerializeField] private bool showActivateBanner = true;
+    [SerializeField] private string activateBannerTitle = "MECHANISM ACTIVATED";
+    [SerializeField] private string activateBannerSubtitle = "Something shifted nearby";
+
+    private bool hasShownBanner;
+
     public bool IsActivated { get; private set; }
 
     public void SetStateImmediate(bool active)
     {
         IsActivated = active;
+        if (IsActivated) hasShownBanner = true;
         if (handlePivot != null)
         {
             float targetAngle = IsActivated ? onAngleZ : offAngleZ;
@@ -138,8 +146,19 @@ public class LeverInteractable : MonoBehaviour, IInteractable
             }
         }
 
-        if (IsActivated) OnActivated?.Invoke();
-        else OnDeactivated?.Invoke();
+        if (IsActivated)
+        {
+            if (showActivateBanner && !hasShownBanner && !string.IsNullOrWhiteSpace(activateBannerTitle))
+            {
+                hasShownBanner = true;
+                ZoneBannerUI.Instance?.ShowMilestone(activateBannerTitle, activateBannerSubtitle);
+            }
+            OnActivated?.Invoke();
+        }
+        else
+        {
+            OnDeactivated?.Invoke();
+        }
     }
 
     private void SetHighlight(bool active)

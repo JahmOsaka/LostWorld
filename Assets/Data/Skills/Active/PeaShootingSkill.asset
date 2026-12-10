@@ -12,11 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 54285496c3bc4df4287a1becac0eedb2, type: 3}
   m_Name: PeaShootingSkill
   m_EditorClassIdentifier: Assembly-CSharp::PeaShootingSkillData
-  skillName: PeaShooting
+  skillName: Pea Shot
   category: 0
-  description: 
+  description: Fire a swift, low-cost projectile forward to chip down enemies from
+    a safe distance.
   skillIcon: {fileID: 10913, guid: 0000000000000000f000000000000000, type: 0}
   vfxPrefab: {fileID: 1048007954035361359, guid: 2e1f44ae35858e541a6a135f14d11d1b, type: 3}
+  showTutorialOnFirstUnlock: 1
+  tutorialKeybind: E
+  tutorialKeyActionHint: Press to fire a quick shot
   cooldownTime: 0.8
   mpCost: 10
   castDuration: 0.15

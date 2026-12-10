@@ -12,11 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7a65eafcc6387d9489270933bf7e31d1, type: 3}
   m_Name: OrbitSkill
   m_EditorClassIdentifier: Assembly-CSharp::OrbitSkillData
-  skillName: OrbitOrb
+  skillName: Orbit Orb
   category: 0
-  description: 
+  description: Summon two orbiting orbs around you for a short duration, slicing
+    and knocking back enemies that get too close.
   skillIcon: {fileID: -1162139174, guid: 7665d535680e7ff46a1912554eb6bde2, type: 3}
   vfxPrefab: {fileID: 5955753123173945767, guid: 94ce2dd8e4653f64d96ae36badc62ab6, type: 3}
+  showTutorialOnFirstUnlock: 1
+  tutorialKeybind: E
+  tutorialKeyActionHint: Press to summon orbiting orbs
   cooldownTime: 8
   mpCost: 25
   castDuration: 0

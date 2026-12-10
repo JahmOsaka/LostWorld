@@ -14,9 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PerishSkillData
   skillName: Perish
   category: 2
-  description: 
+  description: "Dissolve sealed barriers and absorb skills from fallen foes.\n<color=#FFD86B>Tip:</color>
+    Absorbed skills have limited charges\u2014re-absorb enemies or rest at a Fairy
+    Ring to refill."
   skillIcon: {fileID: 0}
   vfxPrefab: {fileID: 0}
+  showTutorialOnFirstUnlock: 1
+  tutorialKeybind: F
+  tutorialKeyActionHint: Press near barriers or remnants to absorb
   destroyRadius: 2
   obstacleLayer:
     serializedVersion: 2

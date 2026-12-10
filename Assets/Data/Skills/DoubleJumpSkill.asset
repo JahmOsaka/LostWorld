@@ -12,8 +12,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d9e6191a1c7af484a9f868ea20ce5b41, type: 3}
   m_Name: DoubleJumpSkill
   m_EditorClassIdentifier: Assembly-CSharp::KeyAbilitySkillData
-  skillName: DoubleJump
+  skillName: Double Jump
   category: 2
-  description: 
+  description: Channel your momentum mid-air to leap a second time, reaching higher
+    ledges and clearing wider gaps.
   skillIcon: {fileID: 0}
   vfxPrefab: {fileID: 0}
+  showTutorialOnFirstUnlock: 1
+  tutorialKeybind: SPACE
+  tutorialKeyActionHint: Press again while airborne

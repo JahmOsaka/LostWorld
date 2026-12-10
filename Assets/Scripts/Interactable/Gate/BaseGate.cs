@@ -31,6 +31,11 @@ public abstract class BaseGate : MonoBehaviour, IInteractable
     [SerializeField] protected float unlockShakeMagnitude = 0.1f;
     [SerializeField] protected GameObject unlockVfxPrefab;
 
+    [Header("Milestone Banner")]
+    [SerializeField] protected bool showUnlockBanner = false;
+    [SerializeField] protected string unlockBannerTitle = "PATH UNLOCKED";
+    [SerializeField] protected string unlockBannerSubtitle = "";
+
     protected Transform playerTransform;
     protected Player cachedPlayer;
     protected Vector3 visualBaseLocalPos;
@@ -269,6 +274,12 @@ public abstract class BaseGate : MonoBehaviour, IInteractable
         {
             GameFeelManager.Instance.TriggerShake(duration, magnitude, Camera.main.transform);
         }
+    }
+
+    protected void TriggerUnlockBanner()
+    {
+        if (!showUnlockBanner || string.IsNullOrWhiteSpace(unlockBannerTitle)) return;
+        ZoneBannerUI.Instance?.ShowMilestone(unlockBannerTitle, unlockBannerSubtitle);
     }
 
     [ContextMenu("Generate Gate ID")]

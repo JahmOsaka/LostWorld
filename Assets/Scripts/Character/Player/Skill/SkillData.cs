@@ -21,5 +21,12 @@ public abstract class SkillData : ScriptableObject
     public Sprite skillIcon;
     public GameObject vfxPrefab;
 
+    [Header("Tutorial Card (First Unlock)")]
+    public bool showTutorialOnFirstUnlock = true;
+    [Tooltip("Leave empty to auto-use default keybind (e.g. E for CombatActive, SPACE for Double Jump).")]
+    public string tutorialKeybind;
+    [Tooltip("Short action hint next to the key badge, e.g. 'Press mid-air to jump again'.")]
+    public string tutorialKeyActionHint;
+
     public virtual void ExecuteSkill(GameObject user) { }
 }

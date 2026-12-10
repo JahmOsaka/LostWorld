@@ -13,6 +13,10 @@ public class FairyRingActivation : MonoBehaviour
     [SerializeField] private string activateLabel = "Activate Fairy Ring";
     [SerializeField] private string restLabel = "Rest at Fairy Ring";
 
+    [Header("Milestone Banner")]
+    [SerializeField] private string activatedBannerTitle = "FAIRY RING ACTIVATED";
+    [SerializeField] private string activatedBannerSubtitle = "Respawn point bound";
+
     public static event Action<FairyRingActivation, GameObject> OnFairyRingInteracted;
     public static event Action<GameObject> OnPlayerLeftFairyRing;
     public event Action<bool> OnPlayerProximityChanged;
@@ -68,6 +72,7 @@ public class FairyRingActivation : MonoBehaviour
             isActivated = true;
             OnActivated?.Invoke();
             RegisterPrompt();
+            ZoneBannerUI.Instance?.ShowMilestone(activatedBannerTitle, activatedBannerSubtitle);
         }
 
         Debug.Log("FairyRing: Triggering Interaction Events");

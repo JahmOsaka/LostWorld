@@ -19,8 +19,10 @@ public class ShortcutGate : BaseGate
     private void Reset()
     {
         lockedReactionText = "It's locked from the other side.";
+        showUnlockBanner = true;
+        unlockBannerTitle = "SHORTCUT UNLOCKED";
+        unlockBannerSubtitle = "One-way path opened";
     }
-
     protected override bool CanUnlock()
     {
         Transform player = GetPlayerTransform();
@@ -41,6 +43,7 @@ public class ShortcutGate : BaseGate
     {
         isUnlocked = true;
         HideInteractPrompt();
+        TriggerUnlockBanner();
 
         if (animCoroutine != null) StopCoroutine(animCoroutine);
         animCoroutine = StartCoroutine(UnlockRoutine());

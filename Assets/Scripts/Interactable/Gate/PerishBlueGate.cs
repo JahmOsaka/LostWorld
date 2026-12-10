@@ -87,6 +87,7 @@ public class PerishBlueGate : BaseGate
 
         isUnlocked = true;
         HideInteractPrompt();
+        TriggerUnlockBanner();
         GetPlayerTransform();
         cachedPlayer?.SkillController?.PlayPerishCastVfx();
 
