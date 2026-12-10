@@ -485,6 +485,12 @@ public class DialogueUI : MonoBehaviour
 
     public void ShowPlayerReaction(string text, float duration = -1f, Sprite overridePortrait = null)
     {
+        if (PortraitReactionUI.Instance != null)
+        {
+            PortraitReactionUI.Instance.ShowReaction(text, duration, overridePortrait);
+            return;
+        }
+
         ShowSpeech(playerProfile, text, duration, overridePortrait);
     }
 

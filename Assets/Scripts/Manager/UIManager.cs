@@ -32,6 +32,13 @@ public class UIManager : MonoBehaviour
     [Tooltip("Maximum width multiplier so the MP bar never stretches off-screen.")]
     [SerializeField] private float maxEnergyBarWidthMultiplier = 2.5f;
 
+    [Header("Life Gem Key Guide")]
+    [SerializeField] private CanvasGroup potionKeyBadgeGroup;
+    [SerializeField] private RectTransform potionKeyBadgeTransform;
+    [SerializeField] private Image potionKeyLowHpGlow;
+    [SerializeField] private float potionBadgeInactiveAlpha = 0.4f;
+    [SerializeField] private float potionGlowPulseSpeed = 6f;
+
     [Header("Bar Feel Settings")]
     [Tooltip("Smoothly animate bar fill changes. Set 0 for instant snap.")]
     [SerializeField] private float barLerpSpeed = 12f;
@@ -255,6 +262,7 @@ public class UIManager : MonoBehaviour
 
     private void Update()
     {
+        
         UpdateSkillCooldownUI();
         float dt = Time.unscaledDeltaTime;
 
@@ -405,6 +413,8 @@ public class UIManager : MonoBehaviour
 
         ReturnScaleToOne(prevCycleHintTransform, dt);
         ReturnScaleToOne(nextCycleHintTransform, dt);
+
+        UpdatePotionKeyGuideVisual(dt);
     }
     public void PlayNotEnoughEnergyFeedback()
     {
@@ -472,6 +482,36 @@ public class UIManager : MonoBehaviour
 
         if (healthText != null)
             healthText.text = $"{Mathf.RoundToInt(currentHp)} / {Mathf.RoundToInt(maxHp)}";
+
+    }
+    private void UpdatePotionKeyGuideVisual(float dt)
+    {
+        ReturnScaleToOne(potionKeyBadgeTransform, dt);
+
+        if (playerHealth == null || playerStats == null) return;
+
+        bool hasPotions = playerStats.currentPotions > 0;
+        bool needsHeal = playerHealth.currentHealth < playerHealth.maxHealth;
+        bool canUsePotion = hasPotions && needsHeal;
+        bool isLowHealthWarning = hasPotions && targetHealthFill > 0f && targetHealthFill <= lowHealthThreshold;
+
+        if (potionKeyBadgeGroup != null)
+        {
+            float targetAlpha = canUsePotion ? 1f : potionBadgeInactiveAlpha;
+            potionKeyBadgeGroup.alpha = Mathf.MoveTowards(potionKeyBadgeGroup.alpha, targetAlpha, dt * 10f);
+        }
+
+        if (potionKeyLowHpGlow != null)
+        {
+            potionKeyLowHpGlow.gameObject.SetActive(isLowHealthWarning);
+            if (isLowHealthWarning)
+            {
+                float pulse = (Mathf.Sin(Time.unscaledTime * potionGlowPulseSpeed) + 1f) * 0.5f;
+                Color c = potionKeyLowHpGlow.color;
+                c.a = Mathf.Lerp(0.2f, 0.85f, pulse);
+                potionKeyLowHpGlow.color = c;
+            }
+        }
     }
 
     private void UpdateStatsUI()
@@ -517,7 +557,10 @@ public class UIManager : MonoBehaviour
                         bool gemWasRefilled = (newPotions > lastKnownPotions && i >= lastKnownPotions && i < newPotions);
                         if (gemWasConsumed || gemWasRefilled)
                         {
-                            potionIcons[i].transform.localScale = Vector3.one * gemPunchScale;
+                            if (potionKeyBadgeTransform != null)
+                            {
+                                potionKeyBadgeTransform.localScale = Vector3.one * gemPunchScale;
+                            }
                         }
                     }
                 }
