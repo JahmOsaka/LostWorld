@@ -9,6 +9,7 @@ public class CoreHealth : MonoBehaviour, IDamageable
     [Tooltip("Maximum health points of the entity.")]
     public int maxHealth = 100;
     public int currentHealth { get; private set; }
+    public bool IsDead => isDead;
 
     [Header("Hurtbox & I-Frames Settings")]
     [Tooltip("Assign the specific collider designated as the hurtbox. If left unassigned, any collider on this object will take damage.")]

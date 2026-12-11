@@ -16,6 +16,8 @@ public class EnemyContact : MonoBehaviour
     {
         if (!collision.CompareTag("Player")) return;
         if (Time.time < nextDamageTime) return;
+        if (enemy == null || enemy.enemyData == null) return;
+        if (!enemy.enabled || enemy.IsExhaustedOrDead) return;
 
         IDamageable damageable = collision.GetComponentInParent<IDamageable>();
 

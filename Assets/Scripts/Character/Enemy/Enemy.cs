@@ -55,6 +55,8 @@ public class Enemy : MonoBehaviour
     public EnemyAttackState AttackState => attackState;
     public Vector3 SpawnPosition => spawnPosition;
     public bool HasPatrolPoints => patrolPoints != null && patrolPoints.Length > 0 && patrolPoints[0] != null;
+    public CoreHealth Health => health;
+    public bool IsExhaustedOrDead => health != null && (health.IsDead || health.currentHealth <= 0);
 
     public SpriteRenderer spriteRenderer { get; private set; }
     public Animator anim { get; private set; }
