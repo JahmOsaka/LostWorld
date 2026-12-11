@@ -79508,6 +79508,63 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1001 &1106781585
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 20.48534
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -7.0505753
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3735877720775491951, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9217814633458908227, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
+      propertyPath: m_Name
+      value: Sporefly
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 4f9348562bf38df44bab46db172d0566, type: 3}
 --- !u!1 &1107606035
 GameObject:
   m_ObjectHideFlags: 0
@@ -680034,6 +680091,10 @@ PrefabInstance:
       propertyPath: inputHandler
       value: 
       objectReference: {fileID: 1732175689}
+    - target: {fileID: 5130063671519729485, guid: a69fc01bc62855e41ba85eff492c3672, type: 3}
+      propertyPath: absorbZoomMultiplier
+      value: 0.78
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -1451712,3 +1451773,4 @@ SceneRoots:
   - {fileID: 1892050703}
   - {fileID: 1008568089}
   - {fileID: 553020170}
+  - {fileID: 1106781585}

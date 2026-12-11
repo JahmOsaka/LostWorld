@@ -26,6 +26,8 @@ public class CameraController : MonoBehaviour
     [SerializeField] private Rigidbody2D playerRb;
 
     [Header("3. Base Framing & Zoom")]
+    [Tooltip("Extra distance multiplier applied while absorbing a skill (< 1 zooms in slightly).")]
+    [Range(0.6f, 1.2f)][SerializeField] private float absorbZoomMultiplier = 0.86f;
     [Tooltip("Base camera offset from the player. Positive Y places the player slightly below screen center.")]
     [SerializeField] private Vector2 baseFramingOffset = new Vector2(0f, 1.2f);
     [Tooltip("Default camera Z distance during exploration (Perspective mode).")]
@@ -120,7 +122,7 @@ public class CameraController : MonoBehaviour
 
     private Vector2 proxyVelocity;
     private float zoomVelocity;
-
+    private bool isAbsorbZoomActive;
     private void Awake()
     {
         cinemachineCamera = GetComponent<CinemachineCamera>();
@@ -149,6 +151,7 @@ public class CameraController : MonoBehaviour
 
     private void OnDestroy()
     {
+        isAbsorbZoomActive = false;
         if (followProxy != null)
         {
             Destroy(followProxy.gameObject);
@@ -277,11 +280,17 @@ public class CameraController : MonoBehaviour
     {
         if (positionComposer == null) return;
 
-        float targetDistance = (currentState == CameraState.Fighting)
+        float baseDist = (currentState == CameraState.Fighting)
             ? defaultCameraDistance * combatZoomMultiplier
             : defaultCameraDistance;
 
-        float smoothTime = (currentState == CameraState.Fighting) ? zoomOutTime : zoomInTime;
+        float targetDistance = isAbsorbZoomActive
+            ? baseDist * absorbZoomMultiplier
+            : baseDist;
+
+        float smoothTime = isAbsorbZoomActive
+            ? 0.16f
+            : ((currentState == CameraState.Fighting) ? zoomOutTime : zoomInTime);
 
         positionComposer.CameraDistance = Mathf.SmoothDamp(
             positionComposer.CameraDistance,
@@ -426,7 +435,10 @@ public class CameraController : MonoBehaviour
 
         followProxy.position = new Vector3(nextX, nextY, pPos.z);
     }
-
+    public void SetAbsorbZoom(bool active)
+    {
+        isAbsorbZoomActive = active;
+    }
     private void OnDrawGizmos()
     {
         if (alwaysDrawGizmos) DrawCameraGizmos();

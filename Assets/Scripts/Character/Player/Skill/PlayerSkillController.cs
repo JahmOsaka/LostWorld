@@ -187,6 +187,11 @@ public class PlayerSkillController : MonoBehaviour
 
     public void UnlockSkill(SkillData newSkill)
     {
+        UnlockSkillInternal(newSkill, showTutorialImmediately: true);
+    }
+
+    private void UnlockSkillInternal(SkillData newSkill, bool showTutorialImmediately)
+    {
         if (newSkill == null) return;
 
         if (newSkill.category == SkillCategory.KeyAbility)
@@ -209,7 +214,7 @@ public class PlayerSkillController : MonoBehaviour
             if (unlockedNew)
             {
                 PickupNotificationUI.Instance?.ShowSkillObtained(newSkill);
-                ShowSkillTutorialCard(newSkill);
+                if (showTutorialImmediately) ShowSkillTutorialCard(newSkill);
             }
 
             return;
@@ -230,6 +235,7 @@ public class PlayerSkillController : MonoBehaviour
             }
             return;
         }
+
         if (newSkill is ActiveSkillData newActive && newActive.maxCharges > 0)
         {
             skillCharges[newActive] = newActive.maxCharges;
@@ -252,7 +258,7 @@ public class PlayerSkillController : MonoBehaviour
             }
         }
 
-        ShowSkillTutorialCard(newSkill);
+        if (showTutorialImmediately) ShowSkillTutorialCard(newSkill);
     }
 
     public bool HasUnlockedCombatSkill(SkillData targetSkill)
@@ -453,5 +459,49 @@ public class PlayerSkillController : MonoBehaviour
             icon: skill.skillIcon,
             headerTag: headerTag
         );
+    }
+    public bool IsSkillAlreadyKnown(SkillData skill)
+    {
+        if (skill == null) return false;
+
+        if (skill.category == SkillCategory.KeyAbility)
+        {
+            if (skill == perishSkillData || skill.skillName == "Perish") return hasPerish;
+            if (skill == doubleJumpSkillData || skill.skillName == "Double Jump") return hasDoubleJump;
+            if (skill == superDashSkillData || skill.skillName == "Super Dash") return hasSuperDash;
+            return false;
+        }
+
+        return HasUnlockedCombatSkill(skill);
+    }
+
+    public void ApplySkillAbsorbResult(
+        SkillData skill,
+        bool showTutorialIfNew = true,
+        System.Action onCompleted = null)
+    {
+        if (skill == null)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
+        bool alreadyKnown = IsSkillAlreadyKnown(skill);
+        UnlockSkillInternal(skill, showTutorialImmediately: false);
+
+        if (alreadyKnown || !showTutorialIfNew)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
+        StartCoroutine(OpenTutorialAfterBeat3Routine(skill, onCompleted));
+    }
+
+    private System.Collections.IEnumerator OpenTutorialAfterBeat3Routine(SkillData skill, System.Action onCompleted)
+    {
+        yield return new WaitForSecondsRealtime(0.35f);
+        ShowSkillTutorialCard(skill);
+        onCompleted?.Invoke();
     }
 }

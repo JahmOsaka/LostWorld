@@ -348,20 +348,43 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
 
     public void ExecuteDrop(Vector3 dropPosition, GameObject collector)
     {
-        PlayerSkillController skillCtrl = playerSkill;
-        if (skillCtrl == null && collector != null)
+        PlayerSkillController cachedSkillCtrl = playerSkill;
+        if (cachedSkillCtrl == null && collector != null)
         {
-            skillCtrl = collector.GetComponentInParent<PlayerSkillController>() ?? collector.GetComponentInChildren<PlayerSkillController>();
-        }
-
-        if (skillCtrl != null && skillToDrop != null)
-        {
-            skillCtrl.UnlockSkill(skillToDrop);
+            cachedSkillCtrl = collector.GetComponentInParent<PlayerSkillController>()
+                ?? collector.GetComponentInChildren<PlayerSkillController>();
         }
 
         if (absorbSuccessVFX != null)
         {
             Instantiate(absorbSuccessVFX, dropPosition, Quaternion.identity);
+        }
+
+        if (cachedSkillCtrl == null || skillToDrop == null) return;
+
+        SkillData cachedSkill = skillToDrop;
+        Transform targetTransform = playerTransform != null
+            ? playerTransform
+            : (collector != null ? collector.transform : cachedSkillCtrl.transform);
+
+        bool isRefill = cachedSkillCtrl.IsSkillAlreadyKnown(cachedSkill);
+        Color wispTint = isRefill
+            ? new Color(0.35f, 0.9f, 1f, 1f)
+            : new Color(1f, 0.85f, 0.25f, 1f);
+
+        if (AbsorbFeedbackController.Instance != null && targetTransform != null)
+        {
+            AbsorbFeedbackController.Instance.PlayAbsorbSequence(
+                startWorldPos: dropPosition + Vector3.up * 0.4f,
+                playerTarget: targetTransform,
+                isRefill: isRefill,
+                accentColor: wispTint,
+                onWispArrived: () => cachedSkillCtrl.ApplySkillAbsorbResult(cachedSkill, showTutorialIfNew: true)
+            );
+        }
+        else
+        {
+            cachedSkillCtrl.ApplySkillAbsorbResult(cachedSkill, showTutorialIfNew: true);
         }
     }
 
@@ -430,7 +453,7 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
     {
         isAbsorbing = true;
         RestoreVisualTransform();
-
+        FindAnyObjectByType<CameraController>()?.SetAbsorbZoom(true);
         if (playerComp != null)
         {
             float dirToEnemy = transform.position.x - playerTransform.position.x;
@@ -564,6 +587,7 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
         }
 
         absorbCoroutine = null;
+
         FinishAbsorb();
     }
 
@@ -580,7 +604,32 @@ public class EnemySkillDrop : MonoBehaviour, IDroppable, IRespawnable
 
         this.enabled = false;
     }
+    private void CompleteAbsorbAfterWisp(GameObject collector)
+    {
+        if (playerSkill != null && skillToDrop != null)
+        {
+            playerSkill.ApplySkillAbsorbResult(skillToDrop, showTutorialIfNew: true);
+        }
+        else if (dropController != null)
+        {
+            dropController.NotifyAbsorbed(collector);
+        }
+        else
+        {
+            ExecuteDrop(transform.position, collector);
+        }
 
+        if (absorbSuccessVFX != null)
+        {
+            Instantiate(absorbSuccessVFX, transform.position, Quaternion.identity);
+        }
+
+        enemyHealth?.SetInvincible(false);
+        if (enemyHealth != null) enemyHealth.Die();
+        else Destroy(gameObject);
+
+        this.enabled = false;
+    }
     private Collider2D FindBodyCollider()
     {
         foreach (Collider2D col in GetComponents<Collider2D>())

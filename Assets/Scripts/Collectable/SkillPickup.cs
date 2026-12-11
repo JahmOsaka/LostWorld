@@ -67,14 +67,33 @@ public class SkillPickup : SaveableCollectable
     {
         if (playerSkillController != null && skillToGive != null)
         {
+            PlayerSkillController cachedSkillCtrl = playerSkillController;
+            SkillData cachedSkill = skillToGive;
+
             IsCollected = true;
             InteractPromptUI.Instance?.Unregister(this);
 
-            playerSkillController.UnlockSkill(skillToGive);
+            Vector3 startPos = transform.position;
+            Transform target = currentPlayer != null ? currentPlayer.transform : cachedSkillCtrl.transform;
+            bool isRefill = cachedSkillCtrl.IsSkillAlreadyKnown(cachedSkill);
 
             if (absorbVFX != null)
             {
-                Instantiate(absorbVFX, transform.position, Quaternion.identity);
+                Instantiate(absorbVFX, startPos, Quaternion.identity);
+            }
+
+            if (AbsorbFeedbackController.Instance != null)
+            {
+                AbsorbFeedbackController.Instance.PlayAbsorbSequence(
+                    startWorldPos: startPos,
+                    playerTarget: target,
+                    isRefill: isRefill,
+                    onWispArrived: () => cachedSkillCtrl.ApplySkillAbsorbResult(cachedSkill, showTutorialIfNew: true)
+                );
+            }
+            else
+            {
+                cachedSkillCtrl.ApplySkillAbsorbResult(cachedSkill, showTutorialIfNew: true);
             }
 
             MarkCollected();
