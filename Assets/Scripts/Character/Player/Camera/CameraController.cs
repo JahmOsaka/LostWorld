@@ -2,97 +2,76 @@ using System.Collections.Generic;
 using UnityEngine;
 using Unity.Cinemachine;
 
+[DefaultExecutionOrder(-50)]
 [RequireComponent(typeof(CinemachineCamera))]
 public class CameraController : MonoBehaviour
 {
     public enum CameraState { Default, Fighting }
 
     [Header("1. Debug & Gizmos")]
-    [Tooltip("Current camera behavior mode (Read-only).")]
     [SerializeField] private CameraState currentState = CameraState.Default;
-    [Tooltip("Draw camera gizmos in Scene view even when this object is not selected.")]
     [SerializeField] private bool alwaysDrawGizmos = true;
-    [Tooltip("Show the 2D deadzone box, anchor cross, and follow proxy.")]
     [SerializeField] private bool drawDeadzoneGizmos = true;
-    [Tooltip("Show the combat detection radius and line to the nearest enemy.")]
     [SerializeField] private bool drawCombatGizmos = true;
 
     [Header("2. References (Auto-Found if Empty)")]
-    [Tooltip("Reference to the Player script (auto-detected if left empty).")]
     [SerializeField] private Player player;
-    [Tooltip("Reference to PlayerInputHandler (auto-detected if left empty).")]
     [SerializeField] private PlayerInputHandler inputHandler;
-    [Tooltip("Reference to the Player's Rigidbody2D (auto-detected if left empty).")]
     [SerializeField] private Rigidbody2D playerRb;
 
     [Header("3. Base Framing & Zoom")]
-    [Tooltip("Extra distance multiplier applied while absorbing a skill (< 1 zooms in slightly).")]
-    [Range(0.6f, 1.2f)][SerializeField] private float absorbZoomMultiplier = 0.86f;
-    [Tooltip("Base camera offset from the player. Positive Y places the player slightly below screen center.")]
-    [SerializeField] private Vector2 baseFramingOffset = new Vector2(0f, 1.2f);
-    [Tooltip("Default camera Z distance during exploration (Perspective mode).")]
+    [Range(0.6f, 1.2f)][SerializeField] private float absorbZoomMultiplier = 0.78f;
+    [SerializeField] private Vector2 baseFramingOffset = new Vector2(0f, 1.15f);
     [Range(2f, 30f)][SerializeField] private float defaultCameraDistance = 10f;
-    [Tooltip("Distance multiplier applied during combat (1.25 - 1.35 gives a comfortable zoom-out).")]
-    [Range(1f, 2f)][SerializeField] private float combatZoomMultiplier = 1.3f;
-    [Tooltip("Smooth time (seconds) to zoom out when entering combat.")]
-    [Range(0.05f, 3f)][SerializeField] private float zoomOutTime = 0.4f;
-    [Tooltip("Smooth time (seconds) to zoom back in after combat ends.")]
-    [Range(0.1f, 4f)][SerializeField] private float zoomInTime = 1.5f;
+    [Range(1f, 2f)][SerializeField] private float combatZoomMultiplier = 1.28f;
+    [Range(0.05f, 3f)][SerializeField] private float zoomOutTime = 0.45f;
+    [Range(0.1f, 4f)][SerializeField] private float zoomInTime = 1.4f;
 
-    [Header("4. Vertical Deadzone & Platform Snapping")]
-    [Tooltip("How high the player can jump before the camera starts moving upward.")]
-    [Range(0.5f, 6f)][SerializeField] private float verticalDeadzoneUp = 3.2f;
-    [Tooltip("How far the player can fall before the camera starts moving downward.")]
+    [Header("4. Vertical Deadzone & Anti-Bounce Landing")]
+    [Tooltip("Height above anchor the player can jump before the camera glides upward.")]
+    [Range(0.5f, 7f)][SerializeField] private float verticalDeadzoneUp = 3.8f;
+    [Tooltip("Depth below anchor the player can drop before the camera glides downward.")]
     [Range(0.2f, 5f)][SerializeField] private float verticalDeadzoneDown = 1.2f;
-    [Tooltip("Smooth time (seconds) to recenter the camera when landing on a new elevation.")]
-    [Range(0.05f, 1f)][SerializeField] private float platformSnapSmoothTime = 0.3f;
-    [Tooltip("General vertical follow smooth time (seconds). Higher values feel softer.")]
-    [Range(0.05f, 1f)][SerializeField] private float verticalFollowSmoothTime = 0.25f;
-    [Tooltip("Downward speed required to trigger fast fall catch-up and downward look-ahead.")]
-    [SerializeField] private float fallVelocityThreshold = -10f;
-    [Tooltip("Extra downward offset applied while falling fast so you can see the ground ahead.")]
-    [Range(-5f, 0f)][SerializeField] private float fallLookAheadY = -2f;
-    [Tooltip("Faster vertical smooth time (seconds) used when falling at high speed.")]
-    [Range(0.02f, 0.5f)][SerializeField] private float fallCatchUpSmoothTime = 0.1f;
+    [Tooltip("Smooth time when gliding upward during high climbs / double jumps.")]
+    [Range(0.05f, 0.8f)][SerializeField] private float airAscendSmoothTime = 0.22f;
+    [Tooltip("Smooth time when settling onto ground after landing.")]
+    [Range(0.05f, 1f)][SerializeField] private float platformSnapSmoothTime = 0.28f;
+    [SerializeField] private float fallVelocityThreshold = -11f;
+    [Range(0f, 0.5f)][SerializeField] private float fallLookAheadDelay = 0.12f;
+    [Range(-5f, 0f)][SerializeField] private float fallLookAheadY = -1.8f;
+    [Range(0.02f, 0.5f)][SerializeField] private float fallCatchUpSmoothTime = 0.11f;
+    [Range(0.05f, 0.6f)][SerializeField] private float fallRecoverySmoothTime = 0.26f;
 
-    [Header("5. Horizontal Deadzone & Look-Ahead")]
-    [Tooltip("Total width the player can walk left/right before the camera starts following horizontally.")]
-    [Range(0f, 4f)][SerializeField] private float horizontalDeadzone = 1.6f;
-    [Tooltip("General horizontal follow smooth time (seconds). Higher values feel less glued to input.")]
-    [Range(0.05f, 0.6f)][SerializeField] private float horizontalFollowSmoothTime = 0.18f;
-    [Tooltip("How far ahead of the player the camera leads horizontally while running.")]
-    [Range(0f, 6f)][SerializeField] private float lookAheadDistanceX = 1.8f;
-    [Tooltip("Smooth time (seconds) for horizontal look-ahead transitions.")]
-    [Range(0.1f, 2f)][SerializeField] private float lookAheadSmoothTime = 0.65f;
-    [Tooltip("How long (seconds) you must run in a new direction before look-ahead flips sides.")]
-    [Range(0f, 0.8f)][SerializeField] private float turnCommitDelay = 0.22f;
+    [Header("5. Pro Horizontal Framing & Look-Ahead")]
+    [Tooltip("Absorbs micro-steps without nudging the camera.")]
+    [Range(0f, 2f)][SerializeField] private float horizontalDeadzone = 0.35f;
+    [Tooltip("Subtle forward camera lead distance so turning feels grounded, not dizzying.")]
+    [Range(0f, 4f)][SerializeField] private float lookAheadDistanceX = 1.35f;
+    [Tooltip("Fraction of look-ahead retained when stopping so the ground doesn't slide backward.")]
+    [Range(0f, 1f)][SerializeField] private float idleLookAheadRatio = 0.85f;
+    [Tooltip("Expected horizontal run speed used to scale velocity look-ahead.")]
+    [SerializeField] private float referenceRunSpeed = 8f;
+    [Tooltip("Smooth time for look-ahead transitions while running or turning.")]
+    [Range(0.1f, 1.5f)][SerializeField] private float lookAheadMoveSmoothTime = 0.42f;
+    [Tooltip("Smooth time for look-ahead easing when stopping.")]
+    [Range(0.1f, 1.5f)][SerializeField] private float lookAheadStopSmoothTime = 0.45f;
+    [Tooltip("Delay before committing look-ahead on quick directional taps.")]
+    [Range(0f, 0.5f)][SerializeField] private float turnCommitDelay = 0.14f;
 
     [Header("6. Vertical Peek (Look Up / Down)")]
-    [Tooltip("Allow holding Up/Down while standing still to pan the camera.")]
     [SerializeField] private bool enableVerticalPeek = true;
-    [Tooltip("Distance the camera pans upward when looking up.")]
     [Range(0f, 5f)][SerializeField] private float peekDistanceUp = 2.5f;
-    [Tooltip("Distance the camera pans downward when looking down.")]
     [Range(0f, 5f)][SerializeField] private float peekDistanceDown = 3f;
-    [Tooltip("How long (seconds) Up/Down must be held before the camera starts panning.")]
     [Range(0.1f, 1.5f)][SerializeField] private float peekHoldDelay = 0.35f;
-    [Tooltip("Smooth time (seconds) for vertical peek panning.")]
     [Range(0.05f, 1f)][SerializeField] private float peekSmoothTime = 0.25f;
 
     [Header("7. Combat Framing & Weighted Midpoint")]
-    [Tooltip("Enable gentle camera pull toward nearby enemies. Disable to keep only combat zoom.")]
     [SerializeField] private bool enableCombatMidpoint = true;
-    [Tooltip("Layer mask used to detect nearby enemies.")]
     [SerializeField] private LayerMask enemyLayer;
-    [Tooltip("Radius around the player to detect enemies and enter Fighting state.")]
     [Range(2f, 25f)][SerializeField] private float combatDetectionRadius = 9f;
-    [Tooltip("Blend weight toward the nearest enemy (0.1 - 0.2 is gentle and avoids motion sickness).")]
     [Range(0f, 0.5f)][SerializeField] private float enemyWeight = 0.15f;
-    [Tooltip("Maximum horizontal and vertical distance the camera can shift toward an enemy.")]
     [SerializeField] private Vector2 maxCombatOffset = new Vector2(1.6f, 0.8f);
-    [Tooltip("Smooth time (seconds) when shifting toward or away from the combat midpoint.")]
-    [Range(0.1f, 2f)][SerializeField] private float combatOffsetSmoothTime = 0.7f;
-    [Tooltip("Time (seconds) after no enemies are in range before returning to Default state.")]
+    [Range(0.1f, 2f)][SerializeField] private float combatOffsetSmoothTime = 0.65f;
     [Range(0f, 5f)][SerializeField] private float combatExitDelay = 1.5f;
 
     private CinemachineCamera cinemachineCamera;
@@ -105,11 +84,16 @@ public class CameraController : MonoBehaviour
     private float anchorX;
     private float anchorY;
     private float anchorYVelocity;
+    private float lastGroundedY;
+    private float fallTriggerTimer;
+
     private float currentLookAheadX;
     private float lookAheadXVelocity;
     private float currentPeekY;
     private float peekYVelocity;
     private float peekHoldTimer;
+    private float currentFallOffsetY;
+    private float fallOffsetVelocity;
 
     private int committedDirectionX = 1;
     private int pendingDirectionX = 1;
@@ -120,9 +104,9 @@ public class CameraController : MonoBehaviour
     private float lastCombatTime;
     private Transform closestEnemy;
 
-    private Vector2 proxyVelocity;
     private float zoomVelocity;
     private bool isAbsorbZoomActive;
+
     private void Awake()
     {
         cinemachineCamera = GetComponent<CinemachineCamera>();
@@ -178,17 +162,21 @@ public class CameraController : MonoBehaviour
         Vector3 pPos = player.transform.position;
         anchorX = pPos.x;
         anchorY = pPos.y;
+        lastGroundedY = pPos.y;
+        fallTriggerTimer = 0f;
+
         committedDirectionX = player.FacingDirection != 0 ? player.FacingDirection : 1;
         pendingDirectionX = committedDirectionX;
-        currentLookAheadX = committedDirectionX * lookAheadDistanceX;
+        currentLookAheadX = committedDirectionX * lookAheadDistanceX * idleLookAheadRatio;
         currentPeekY = 0f;
+        currentFallOffsetY = 0f;
         currentCombatOffset = Vector2.zero;
 
         anchorYVelocity = 0f;
         lookAheadXVelocity = 0f;
         peekYVelocity = 0f;
+        fallOffsetVelocity = 0f;
         combatOffsetVelocity = Vector2.zero;
-        proxyVelocity = Vector2.zero;
 
         if (followProxy != null)
         {
@@ -205,8 +193,16 @@ public class CameraController : MonoBehaviour
         if (player == null) player = FindAnyObjectByType<Player>();
         if (player == null) return;
 
-        if (inputHandler == null) inputHandler = player.InputHandler != null ? player.InputHandler : player.GetComponent<PlayerInputHandler>();
-        if (playerRb == null) playerRb = player.RB != null ? player.RB : player.GetComponent<Rigidbody2D>();
+        if (inputHandler == null)
+            inputHandler = player.InputHandler != null ? player.InputHandler : player.GetComponent<PlayerInputHandler>();
+
+        if (playerRb == null)
+            playerRb = player.RB != null ? player.RB : player.GetComponent<Rigidbody2D>();
+
+        if (playerRb != null && playerRb.interpolation == RigidbodyInterpolation2D.None)
+        {
+            playerRb.interpolation = RigidbodyInterpolation2D.Interpolate;
+        }
     }
 
     private void CreateFollowProxy()
@@ -304,24 +300,34 @@ public class CameraController : MonoBehaviour
     {
         float playerX = player.transform.position.x;
         float halfDeadzoneX = horizontalDeadzone * 0.5f;
-        int pushDir = 0;
 
         if (playerX > anchorX + halfDeadzoneX)
         {
             anchorX = playerX - halfDeadzoneX;
-            pushDir = 1;
         }
         else if (playerX < anchorX - halfDeadzoneX)
         {
             anchorX = playerX + halfDeadzoneX;
-            pushDir = -1;
         }
 
-        if (pushDir != 0)
+        float vx = playerRb != null ? playerRb.linearVelocity.x : 0f;
+        bool isMoving = Mathf.Abs(vx) > 0.25f;
+        int desiredDir = committedDirectionX;
+
+        if (isMoving)
         {
-            if (pushDir != pendingDirectionX)
+            desiredDir = vx > 0f ? 1 : -1;
+        }
+        else if (player.FacingDirection != 0)
+        {
+            desiredDir = player.FacingDirection;
+        }
+
+        if (desiredDir != committedDirectionX)
+        {
+            if (desiredDir != pendingDirectionX)
             {
-                pendingDirectionX = pushDir;
+                pendingDirectionX = desiredDir;
                 turnTimer = 0f;
             }
 
@@ -337,14 +343,26 @@ public class CameraController : MonoBehaviour
             turnTimer = 0f;
         }
 
-        float targetLookAheadX = committedDirectionX * lookAheadDistanceX;
+        float speedRatio = referenceRunSpeed > 0.01f
+            ? Mathf.Clamp01(Mathf.Abs(vx) / referenceRunSpeed)
+            : 1f;
+
+        float leadFactor = Mathf.Lerp(idleLookAheadRatio, 1f, speedRatio);
+        float targetLookAheadX = committedDirectionX * lookAheadDistanceX * leadFactor;
 
         if (currentState == CameraState.Fighting && enableCombatMidpoint)
         {
-            targetLookAheadX *= 0.35f;
+            targetLookAheadX *= 0.4f;
         }
 
-        currentLookAheadX = Mathf.SmoothDamp(currentLookAheadX, targetLookAheadX, ref lookAheadXVelocity, lookAheadSmoothTime);
+        float activeSmoothTime = isMoving ? lookAheadMoveSmoothTime : lookAheadStopSmoothTime;
+
+        currentLookAheadX = Mathf.SmoothDamp(
+            currentLookAheadX,
+            targetLookAheadX,
+            ref lookAheadXVelocity,
+            activeSmoothTime
+        );
     }
 
     private void UpdateVerticalAnchor()
@@ -354,23 +372,27 @@ public class CameraController : MonoBehaviour
 
         if (isGrounded)
         {
+            lastGroundedY = playerY;
             anchorY = Mathf.SmoothDamp(anchorY, playerY, ref anchorYVelocity, platformSnapSmoothTime);
+            return;
+        }
+
+        float upperBound = anchorY + verticalDeadzoneUp;
+        float lowerBound = anchorY - verticalDeadzoneDown;
+
+        if (playerY > upperBound)
+        {
+            float targetY = playerY - verticalDeadzoneUp;
+            anchorY = Mathf.SmoothDamp(anchorY, targetY, ref anchorYVelocity, airAscendSmoothTime);
+        }
+        else if (playerY < lowerBound)
+        {
+            float targetY = playerY + verticalDeadzoneDown;
+            anchorY = Mathf.SmoothDamp(anchorY, targetY, ref anchorYVelocity, fallCatchUpSmoothTime);
         }
         else
         {
-            float upperBound = anchorY + verticalDeadzoneUp;
-            float lowerBound = anchorY - verticalDeadzoneDown;
-
-            if (playerY > upperBound)
-            {
-                anchorY = playerY - verticalDeadzoneUp;
-                anchorYVelocity = 0f;
-            }
-            else if (playerY < lowerBound)
-            {
-                anchorY = playerY + verticalDeadzoneDown;
-                anchorYVelocity = 0f;
-            }
+            anchorYVelocity = 0f;
         }
     }
 
@@ -421,24 +443,41 @@ public class CameraController : MonoBehaviour
     private void UpdateFollowProxyPosition()
     {
         Vector3 pPos = player.transform.position;
-        bool isFallingFast = playerRb != null && playerRb.linearVelocity.y < fallVelocityThreshold;
+        float vy = playerRb != null ? playerRb.linearVelocity.y : 0f;
+        bool isGrounded = player.CheckIfGrounded();
+        bool isBelowLastGround = pPos.y < (lastGroundedY - 0.6f);
 
-        float fallOffset = isFallingFast ? fallLookAheadY : 0f;
-        float smoothTimeY = isFallingFast ? fallCatchUpSmoothTime : verticalFollowSmoothTime;
+        if (!isGrounded && vy < fallVelocityThreshold && isBelowLastGround)
+        {
+            fallTriggerTimer += Time.deltaTime;
+        }
+        else
+        {
+            fallTriggerTimer = 0f;
+        }
+
+        bool shouldLookDown = fallTriggerTimer >= fallLookAheadDelay;
+        float targetFallOffset = shouldLookDown ? fallLookAheadY : 0f;
+        float fallSmooth = shouldLookDown ? fallCatchUpSmoothTime : fallRecoverySmoothTime;
+
+        currentFallOffsetY = Mathf.SmoothDamp(
+            currentFallOffsetY,
+            targetFallOffset,
+            ref fallOffsetVelocity,
+            fallSmooth
+        );
 
         float targetX = anchorX + baseFramingOffset.x + currentLookAheadX + currentCombatOffset.x;
-        float targetY = anchorY + baseFramingOffset.y + currentPeekY + fallOffset + currentCombatOffset.y;
+        float targetY = anchorY + baseFramingOffset.y + currentPeekY + currentFallOffsetY + currentCombatOffset.y;
 
-        Vector3 currentPos = followProxy.position;
-        float nextX = Mathf.SmoothDamp(currentPos.x, targetX, ref proxyVelocity.x, horizontalFollowSmoothTime);
-        float nextY = Mathf.SmoothDamp(currentPos.y, targetY, ref proxyVelocity.y, smoothTimeY);
-
-        followProxy.position = new Vector3(nextX, nextY, pPos.z);
+        followProxy.position = new Vector3(targetX, targetY, pPos.z);
     }
+
     public void SetAbsorbZoom(bool active)
     {
         isAbsorbZoomActive = active;
     }
+
     private void OnDrawGizmos()
     {
         if (alwaysDrawGizmos) DrawCameraGizmos();
