@@ -12,6 +12,8 @@ public class SaveSlotUI : MonoBehaviour
     public Button saveButton;
     public Button loadButton;
     public Button deleteButton;
+    [Tooltip("(Optional) Outline or highlight GameObject shown when this slot row is focused.")]
+    public GameObject rowHighlight;
 
     private SaveMenuUI parentMenu;
 
@@ -26,13 +28,15 @@ public class SaveSlotUI : MonoBehaviour
         saveButton.onClick.AddListener(() => parentMenu.OnSaveClicked(slotIndex));
         loadButton.onClick.AddListener(() => parentMenu.OnLoadClicked(slotIndex));
         deleteButton.onClick.AddListener(() => parentMenu.OnDeleteClicked(slotIndex));
+
+        SetRowFocused(false);
     }
 
     public void UpdateSlotDisplay(SaveGameData data)
     {
         if (data == null)
         {
-            slotInfoText.text = $"Slot {slotIndex + 1}\n<color=#888888>Empty</color>";
+            slotInfoText.text = $"<b><color=#FFD86B>Slot {slotIndex + 1}</color></b>\n<color=#8FA3C8>Empty</color>";
             loadButton.interactable = false;
             deleteButton.interactable = false;
         }
@@ -43,12 +47,33 @@ public class SaveSlotUI : MonoBehaviour
             string location = string.IsNullOrEmpty(data.locationName) ? "Unknown Area" : data.locationName;
 
             slotInfoText.text =
-                $"Slot {slotIndex + 1} - {location}\n" +
-                $"<color=#00FF00>{data.saveTime}</color> | Time: {formattedTime}\n" +
-                $"Coins: {data.currentCurrency}";
+                $"<b><color=#FFD86B>Slot {slotIndex + 1}</color></b>  —  {location}\n" +
+                $"<color=#8FA3C8>{data.saveTime}  •  Time: {formattedTime}  •  Coins: {data.currentCurrency}</color>";
 
             loadButton.interactable = true;
             deleteButton.interactable = true;
         }
+    }
+
+    public void SetRowFocused(bool focused)
+    {
+        if (rowHighlight != null) rowHighlight.SetActive(focused);
+    }
+
+    public Button GetActionButton(int actionIndex)
+    {
+        return actionIndex switch
+        {
+            0 => saveButton,
+            1 => loadButton,
+            2 => deleteButton,
+            _ => saveButton
+        };
+    }
+
+    public bool IsActionAvailable(int actionIndex)
+    {
+        Button btn = GetActionButton(actionIndex);
+        return btn != null && btn.gameObject.activeInHierarchy && btn.interactable;
     }
 }

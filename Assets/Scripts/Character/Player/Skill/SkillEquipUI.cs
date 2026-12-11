@@ -1,12 +1,17 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 
 public class SkillEquipUI : MonoBehaviour
 {
+    private enum FocusZone { Wheel, Inventory }
+
     [Header("Main Panel")]
     public GameObject menuPanel;
+    public Button closeButton;
     public bool IsMenuOpen => menuPanel != null && menuPanel.activeSelf;
 
     [Header("Left Side: 4 Wheel Slots")]
@@ -15,6 +20,7 @@ public class SkillEquipUI : MonoBehaviour
     public GameObject[] wheelSlotHighlights = new GameObject[4];
 
     [Header("Center: Inventory Grid Slots")]
+    [SerializeField] private int inventoryColumns = 2;
     public Button[] inventoryButtons;
     public Image[] inventoryIcons;
 
@@ -22,9 +28,15 @@ public class SkillEquipUI : MonoBehaviour
     public Image largePreviewIcon;
     public TextMeshProUGUI descriptionText;
 
+    [Header("Footer Guide (Optional)")]
+    public TextMeshProUGUI footerGuideText;
+
     private List<SkillData> localUnlockedSkills;
     private SkillData[] localEquippedSkills = new SkillData[4];
     private int selectedWheelSlotIndex = 0;
+    private int selectedInventoryIndex = 0;
+    private FocusZone currentZone = FocusZone.Wheel;
+    private int openedFrame = -1;
 
     private void Start()
     {
@@ -32,7 +44,11 @@ public class SkillEquipUI : MonoBehaviour
         {
             int index = i;
             if (wheelSlotButtons[i] != null)
-                wheelSlotButtons[i].onClick.AddListener(() => SelectWheelSlotToEdit(index));
+                wheelSlotButtons[i].onClick.AddListener(() =>
+                {
+                    currentZone = FocusZone.Wheel;
+                    SelectWheelSlotToEdit(index);
+                });
         }
 
         for (int i = 0; i < inventoryButtons.Length; i++)
@@ -43,7 +59,8 @@ public class SkillEquipUI : MonoBehaviour
         }
 
         if (menuPanel != null) menuPanel.SetActive(false);
-
+        if (closeButton != null)
+            closeButton.onClick.AddListener(() => SkillEquipService.Instance.CloseMenuFromUI());
         SkillEquipService.Instance.OnMenuOpened += OpenMenu;
         SkillEquipService.Instance.OnMenuClosed += CloseMenu;
     }
@@ -59,29 +76,128 @@ public class SkillEquipUI : MonoBehaviour
 
     private void Update()
     {
-        if (IsMenuOpen && UnityEngine.InputSystem.Keyboard.current != null &&
-            UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (!IsMenuOpen || Time.frameCount == openedFrame) return;
+
+        Keyboard kb = Keyboard.current;
+        if (kb == null) return;
+
+        if (currentZone == FocusZone.Wheel)
+        {
+            HandleWheelInput(kb);
+        }
+        else
+        {
+            HandleInventoryInput(kb);
+        }
+    }
+
+    private void HandleWheelInput(Keyboard kb)
+    {
+        if (kb.escapeKey.wasPressedThisFrame)
         {
             SkillEquipService.Instance.CloseMenuFromUI();
+            return;
+        }
+
+        if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
+        {
+            int prev = (selectedWheelSlotIndex - 1 + wheelSlotButtons.Length) % wheelSlotButtons.Length;
+            SelectWheelSlotToEdit(prev);
+        }
+        else if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
+        {
+            int next = (selectedWheelSlotIndex + 1) % wheelSlotButtons.Length;
+            SelectWheelSlotToEdit(next);
+        }
+        else if (kb.xKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)
+        {
+            UnequipCurrentWheelSlot();
+        }
+        else if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame ||
+                 kb.fKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+        {
+            EnterInventoryZone();
+        }
+    }
+
+    private void HandleInventoryInput(Keyboard kb)
+    {
+        if (kb.escapeKey.wasPressedThisFrame)
+        {
+            ReturnToWheelZone();
+            return;
+        }
+
+        int unlockedCount = localUnlockedSkills != null ? Mathf.Min(localUnlockedSkills.Count, inventoryButtons.Length) : 0;
+        if (unlockedCount == 0)
+        {
+            ReturnToWheelZone();
+            return;
+        }
+
+        int cols = Mathf.Max(1, inventoryColumns);
+
+        if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+        {
+            if (selectedInventoryIndex % cols == 0)
+            {
+                ReturnToWheelZone();
+                return;
+            }
+            FocusInventorySlot(selectedInventoryIndex - 1);
+        }
+        else if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+        {
+            if (selectedInventoryIndex + 1 < unlockedCount && (selectedInventoryIndex % cols) < cols - 1)
+            {
+                FocusInventorySlot(selectedInventoryIndex + 1);
+            }
+        }
+        else if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
+        {
+            int target = selectedInventoryIndex - cols;
+            if (target >= 0) FocusInventorySlot(target);
+        }
+        else if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame)
+        {
+            int target = selectedInventoryIndex + cols;
+            if (target < unlockedCount) FocusInventorySlot(target);
+        }
+        else if (kb.fKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+        {
+            OnInventorySlotClicked(selectedInventoryIndex);
+            ReturnToWheelZone();
         }
     }
 
     private void OpenMenu(List<SkillData> unlocked, SkillData[] equipped)
     {
+        openedFrame = Time.frameCount;
         localUnlockedSkills = new List<SkillData>(unlocked);
         equipped.CopyTo(localEquippedSkills, 0);
 
         if (menuPanel != null) menuPanel.SetActive(true);
         Time.timeScale = 0f;
 
-        SelectWheelSlotToEdit(0);
+        currentZone = FocusZone.Wheel;
         RefreshUI();
+        SelectWheelSlotToEdit(0);
+        UpdateFooterGuide();
     }
 
     public void CloseMenu()
     {
         if (menuPanel != null) menuPanel.SetActive(false);
-        Time.timeScale = 1f;
+
+        FairyRingMenuUI fairyRing = FindAnyObjectByType<FairyRingMenuUI>();
+        bool isFairyRingPanelOpen = fairyRing != null
+            && fairyRing.mainFairyRingPanel != null
+            && fairyRing.mainFairyRingPanel.activeInHierarchy;
+
+        if (!isFairyRingPanelOpen)
+        {
+            Time.timeScale = 1f;
+        }
     }
 
     public SkillData[] GetCurrentWheelSkills()
@@ -91,7 +207,7 @@ public class SkillEquipUI : MonoBehaviour
 
     public void SelectWheelSlotToEdit(int slotIndex)
     {
-        selectedWheelSlotIndex = slotIndex;
+        selectedWheelSlotIndex = Mathf.Clamp(slotIndex, 0, wheelSlotButtons.Length - 1);
 
         for (int i = 0; i < wheelSlotHighlights.Length; i++)
         {
@@ -99,7 +215,53 @@ public class SkillEquipUI : MonoBehaviour
                 wheelSlotHighlights[i].SetActive(i == selectedWheelSlotIndex);
         }
 
+        if (currentZone == FocusZone.Wheel && wheelSlotButtons[selectedWheelSlotIndex] != null && EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(wheelSlotButtons[selectedWheelSlotIndex].gameObject);
+        }
+
         ShowSkillDetails(localEquippedSkills[selectedWheelSlotIndex]);
+        UpdateFooterGuide();
+    }
+
+    private void EnterInventoryZone()
+    {
+        int unlockedCount = localUnlockedSkills != null ? Mathf.Min(localUnlockedSkills.Count, inventoryButtons.Length) : 0;
+        if (unlockedCount == 0) return;
+
+        currentZone = FocusZone.Inventory;
+        selectedInventoryIndex = Mathf.Clamp(selectedInventoryIndex, 0, unlockedCount - 1);
+        FocusInventorySlot(selectedInventoryIndex);
+        UpdateFooterGuide();
+    }
+
+    private void ReturnToWheelZone()
+    {
+        currentZone = FocusZone.Wheel;
+        SelectWheelSlotToEdit(selectedWheelSlotIndex);
+    }
+
+    private void FocusInventorySlot(int index)
+    {
+        if (localUnlockedSkills == null || index < 0 || index >= localUnlockedSkills.Count || index >= inventoryButtons.Length)
+            return;
+
+        selectedInventoryIndex = index;
+        if (inventoryButtons[index] != null && EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(inventoryButtons[index].gameObject);
+        }
+
+        ShowSkillDetails(localUnlockedSkills[index]);
+    }
+
+    private void UnequipCurrentWheelSlot()
+    {
+        if (localEquippedSkills[selectedWheelSlotIndex] == null) return;
+
+        localEquippedSkills[selectedWheelSlotIndex] = null;
+        RefreshUI();
+        ShowSkillDetails(null);
     }
 
     private void OnInventorySlotClicked(int inventoryIndex)
@@ -172,18 +334,32 @@ public class SkillEquipUI : MonoBehaviour
             {
                 if (skill is ActiveSkillData activeSkill)
                 {
-                    descriptionText.text = $"<b>{skill.skillName}</b>\n\n{skill.description}\n\n<color=#00FFCC>MP Cost: {activeSkill.mpCost}</color> | <color=#FFCC00>Cooldown: {activeSkill.cooldownTime}s</color>";
+                    string chargeInfo = activeSkill.maxCharges > 0 ? $"  •  Charges: {activeSkill.maxCharges}" : "";
+                    descriptionText.text =
+                        $"<b><color=#FFD86B>{skill.skillName}</color></b>\n\n" +
+                        $"{skill.description}\n\n" +
+                        $"<color=#8FA3C8>MP: {activeSkill.mpCost}  •  CD: {activeSkill.cooldownTime}s{chargeInfo}</color>";
                 }
                 else
                 {
-                    descriptionText.text = $"<b>{skill.skillName}</b>\n\n{skill.description}";
+                    descriptionText.text = $"<b><color=#FFD86B>{skill.skillName}</color></b>\n\n{skill.description}";
                 }
             }
         }
         else
         {
             if (largePreviewIcon != null) largePreviewIcon.enabled = false;
-            if (descriptionText != null) descriptionText.text = "Empty Slot\n\nSelect an unlocked skill from the list to equip it.";
+            if (descriptionText != null)
+                descriptionText.text = "<b><color=#8FA3C8>Empty Slot</color></b>\n\nPress <b>[F]</b> or <b>[D]</b> to pick an unlocked skill.";
         }
+    }
+
+    private void UpdateFooterGuide()
+    {
+        if (footerGuideText == null) return;
+
+        footerGuideText.text = currentZone == FocusZone.Wheel
+            ? "<color=#FFD86B>[W/S]</color> Slot   <color=#FFD86B>[F / D]</color> Choose Skill   <color=#FFD86B>[X]</color> Unequip   <color=#FFD86B>[Esc]</color> Back"
+            : "<color=#FFD86B>[W/A/S/D]</color> Browse   <color=#FFD86B>[F / Enter]</color> Equip   <color=#FFD86B>[Esc / A]</color> Slots";
     }
 }

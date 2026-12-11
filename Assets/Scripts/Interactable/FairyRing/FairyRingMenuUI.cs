@@ -13,6 +13,7 @@ public class FairyRingMenuUI : MonoBehaviour
     [Header("UI Panels")]
     public GameObject mainFairyRingPanel;
     public GameObject saveLoadSlotPanel;
+    public GameObject dimBackdrop;
 
     [Header("Menu Buttons")]
     public Button restButton;
@@ -38,24 +39,20 @@ public class FairyRingMenuUI : MonoBehaviour
         closeButton?.onClick.AddListener(CloseAllMenus);
 
         BuildButtonList();
+        if (SkillEquipService.Instance != null)
+            SkillEquipService.Instance.OnMenuClosed += ReopenMainMenu;
     }
 
     private void OnEnable()
     {
         FairyRingActivation.OnFairyRingInteracted += HandleFairyRingInteracted;
         FairyRingActivation.OnPlayerLeftFairyRing += HandlePlayerLeft;
-
-        if (SkillEquipService.Instance != null)
-            SkillEquipService.Instance.OnMenuClosed += ReopenMainMenu;
     }
 
     private void OnDisable()
     {
         FairyRingActivation.OnFairyRingInteracted -= HandleFairyRingInteracted;
         FairyRingActivation.OnPlayerLeftFairyRing -= HandlePlayerLeft;
-
-        if (SkillEquipService.Instance != null)
-            SkillEquipService.Instance.OnMenuClosed -= ReopenMainMenu;
 
         InteractPromptUI.Instance?.SetSuppressed(this, false);
     }
@@ -171,6 +168,7 @@ public class FairyRingMenuUI : MonoBehaviour
         if (mainFairyRingPanel != null)
         {
             openedFrame = Time.frameCount;
+            dimBackdrop.SetActive(true);
             mainFairyRingPanel.SetActive(true);
             Time.timeScale = 0f;
 
@@ -179,13 +177,14 @@ public class FairyRingMenuUI : MonoBehaviour
         }
     }
 
-    private void ReopenMainMenu()
+    public void ReopenMainMenu()
     {
         if (currentPlayer != null) OpenMainMenu();
     }
 
     public void CloseAllMenus()
     {
+        dimBackdrop.SetActive(false);
         if (mainFairyRingPanel != null) mainFairyRingPanel.SetActive(false);
         if (saveLoadSlotPanel != null) saveLoadSlotPanel.SetActive(false);
         Time.timeScale = 1f;
@@ -220,5 +219,10 @@ public class FairyRingMenuUI : MonoBehaviour
     private void OnFastTravelClicked()
     {
         Debug.Log("FairyRingMenu: Fast Travel (Coming Soon)");
+    }
+    private void OnDestroy()
+    {
+        if (SkillEquipService.Instance != null)
+            SkillEquipService.Instance.OnMenuClosed -= ReopenMainMenu;
     }
 }
